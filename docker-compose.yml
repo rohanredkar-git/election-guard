@@ -10,15 +10,18 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - ./database:/docker-entrypoint-initdb.d
-      - my-db-volume:/var/lib/postgres
-
+      # - ./database:/docker-entrypoint-initdb.d
+      - my-db-volume:/var/lib/postgres/data
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
 #  backend:
 #    build: ./backend
 #    environment:
 #      DB_HOST: db
 #      DB_NAME: articledb
-#      DB_USER: username 
+#      DB_USER: username
 #      DB_PASSWORD: password
 #    ports:
 #      - "5000:5000"
