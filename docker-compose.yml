@@ -1,0 +1,27 @@
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: username
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: articledb
+    # Pre-seed script is required as a volume to load mock database
+    # Data inside the container is lost on restart unless you persist it with a volume.
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./database:/docker-entrypoint-initdb.d
+      - my-db-volume:/var/lib/postgres
+
+#  backend:
+#    build: ./backend
+#    environment:
+#      DB_HOST: db
+#      DB_NAME: articledb
+#      DB_USER: username 
+#      DB_PASSWORD: password
+#    ports:
+#      - "5000:5000"
+
+volumes:
+  my-db-volume:
