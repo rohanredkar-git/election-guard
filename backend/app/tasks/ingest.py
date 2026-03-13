@@ -18,28 +18,25 @@ firecrawl_app = Firecrawl(api_key=FIRECRAWL_API_KEY)
 
 
 def scrape_article(url):
-    try:
-        logging.info(f"Scraping article at URL: {url}")
-        data = firecrawl_app.scrape(
-            url,
-            only_main_content=True,
-            max_age=172800000,
-            formats=[
-                {
-                    "type": "json",
-                    "schema": {
-                        "type": "object",
-                        "required": [],
-                        "properties": {"article_content": {"type": "string"}},
-                    },
-                    "prompt": "Extract only the article",
-                }
-            ],
-        )
-        return data.json["article_content"]
-    except Exception as e:
-        logging.error(f"Error occurred while scraping article: {e}")
-        return None
+    logging.info(f"Scraping article at URL: {url}")
+    data = firecrawl_app.scrape(
+        url,
+        only_main_content=True,
+        max_age=172800000,
+        formats=[
+            {
+                "type": "json",
+                "schema": {
+                    "type": "object",
+                    "required": [],
+                    "properties": {"article_content": {"type": "string"}},
+                },
+                "prompt": "Extract only the article",
+            }
+        ],
+    )
+    return data.json["article_content"]
+    
 
 
 def clean_content(content):
@@ -63,13 +60,13 @@ def ingest_data():
         logging.error(f"Error occurred while fetching articles from GNews API: {e}")
         return
     logging.info(f"Fetched {len(data.get('articles', []))} articles from GNews API.")
-    for article in data["articles"][:2]:
+    for article in data["articles"][:4]:
         url = article["url"]
         title = article["title"]
         api_content = article["content"]
         cleaned_content = " ".join(
-            clean_content(api_content)[:250].lower().split()
-        )  # use first 250 chars of content, lowercase, and normalize whitespace for hashing
+            clean_content(api_content).lower().split()[:200]
+        )  # use first 200 chars of content, lowercase, and normalize whitespace for hashing
         cleaned_title = " ".join(
             title.lower().split()
         )  # lowercase and normalize whitespace for hashing
