@@ -3,6 +3,8 @@ from config import Config
 from app.db import db
 from app.models import NewsOutlet, Article, ModelOutput
 from app.celery_app import make_celery
+from sqlalchemy import create_engine
+from sqlalchemy_utils import create_database, database_exists
 
 
 def create_app():
@@ -12,5 +14,9 @@ def create_app():
     make_celery(app)
     # create all tables on db if they don't exist
     with app.app_context():
+        uri = app.config['SQLALCHEMY_DATABASE_URI']
+        engine = create_engine(uri)
+        if not database_exists(engine.url):
+            create_database(engine.url)
         db.create_all()
     return app

@@ -42,8 +42,10 @@ pip install -r requirements.txt
 ---
 
 ## 3. Start Database & Redis
+Make sure to run from root directory
 
 ```bash
+cd ..
 docker-compose up -d
 ```
 
