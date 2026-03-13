@@ -1,11 +1,16 @@
 from celery import Celery, Task
-
+from app.db import db
 
 def make_celery(app):
     class FlaskTask(Task):
         def __call__(self, *args, **kwargs):
             with app.app_context():
-                return self.run(*args, **kwargs)
+                db.session.remove()  # clean up before running
+                try:
+                    return self.run(*args, **kwargs)
+                finally:
+                    db.session.remove()  # clean up after task finishes
+            
 
     celery = Celery(app.import_name, task_cls=FlaskTask)
     celery.conf.update(
