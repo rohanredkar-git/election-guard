@@ -53,14 +53,14 @@ def hash_title_and_content(title, content):
 def ingest_data():
     try:
         response = requests.get(
-            f"https://gnews.io/api/v4/search?q=election&apikey={GNEWS_API_KEY}&lang=en&max=10"
+            f"https://gnews.io/api/v4/search?q=election%20AND%20government&apikey={GNEWS_API_KEY}&lang=en&max=10"
         )
         data = response.json()
     except Exception as e:
         logging.error(f"Error occurred while fetching articles from GNews API: {e}")
         return
     logging.info(f"Fetched {len(data.get('articles', []))} articles from GNews API.")
-    for article in data["articles"][:4]:
+    for article in data["articles"]:
         url = article["url"]
         title = article["title"]
         api_content = article["content"]
