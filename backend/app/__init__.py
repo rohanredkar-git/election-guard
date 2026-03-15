@@ -1,5 +1,7 @@
 from flask import Flask
 from config import Config
+from article_routes import article_bp
+from search_routes import search_bp
 from app.db import db
 from app.models import NewsOutlet, Article, ModelOutput
 from app.celery_app import make_celery
@@ -9,6 +11,8 @@ from sqlalchemy_utils import create_database, database_exists
 
 def create_app():
     app = Flask(__name__)
+    app.register_blueprint(article_bp)
+    app.register_blueprint(search_bp)
     app.config.from_object(Config)
     db.init_app(app)
     make_celery(app)
