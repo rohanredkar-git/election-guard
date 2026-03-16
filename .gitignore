@@ -28,3 +28,9 @@ backend/**/__pycache__
 backend/*.pyc
 backend/.env
 backend/.env.dev
+# celery beat
+celerybeat-schedule
+celerybeat-schedule.db 
+celerybeat-schedule-shm
+celerybeat-schedule-wal
+celerybeat.pid

@@ -8,17 +8,17 @@ import "./App.css";
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const scoreColor = (score) => {
-  if (score >= 80) return "#ef4444";
-  if (score >= 60) return "#f97316";
-  if (score >= 40) return "#eab308";
-  return "#22c55e";
+  if (score >= 80) return "#22c55e";
+  if (score >= 60) return "#eab308";
+  if (score >= 40) return "#f97316";
+  return "#ef4444";
 };
 
 const scoreLabel = (score) => {
-  if (score >= 80) return "CRITICAL";
-  if (score >= 60) return "HIGH";
-  if (score >= 40) return "MEDIUM";
-  return "LOW";
+  if (score >= 80) return "LOW";
+  if (score >= 60) return "MEDIUM";
+  if (score >= 40) return "HIGH";
+  return "CRITICAL";
 };
 
 // ─── Custom Hook ─────────────────────────────────────────────────────────────
