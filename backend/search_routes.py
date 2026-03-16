@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from app.db_access import get_all_articles, search_articles
+from app.db_access import search_articles
 
 search_bp = Blueprint('search', __name__, url_prefix='/search')
 

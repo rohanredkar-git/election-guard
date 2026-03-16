@@ -1,6 +1,7 @@
-from app.db import global_engine
-from app.models import Article, NewsOutlet
+from app.db import global_engine, db
+from app.models import Article, NewsOutlet, ModelOutput
 from sqlalchemy import text
+from datetime import datetime
 
 """
     This is just an example function which gets a list of all articles
@@ -36,15 +37,14 @@ def get_all_articles():
 
 def search_articles(search_query):
     with global_engine.connect() as conn:
-        query = text(   "SELECT a.id, a.title, a.topic, 0, o.name " \
+        query = text(   "SELECT a.id, a.title, a.topic, m.outputs, o.name " \
                         "FROM articles a " \
-                        "JOIN news_outlets o " \
-                        "ON a.news_outlet = o.id " \
+                        "JOIN news_outlets o ON a.news_outlet = o.id " \
+                        "JOIN model_outputs m ON m.article = a.id " \
                         "WHERE LOWER(a.title) LIKE :query " \
                         "OR LOWER(a.content) LIKE :query " \
                         "OR LOWER(a.topic) LIKE :query " \
                         "OR LOWER(o.name) LIKE :query"
-    
         )
         exe = conn.execute(query, {"query": "%" + search_query.lower() + "%"})
         result = []
@@ -62,10 +62,10 @@ def search_articles(search_query):
 
 def get_article(article_id):
     with global_engine.connect() as conn:
-        query = text(   "SELECT a.title, a.url, a.topic, 0, a.content, a.llm_report, 0, o.name " \
+        query = text(   "SELECT a.title, a.url, a.topic, 0, a.content, a.llm_report, m.outputs, o.name " \
                         "FROM articles a " \
-                        "JOIN news_outlets o " \
-                        "ON a.news_outlet = o.id " \
+                        "JOIN news_outlets o ON a.news_outlet = o.id " \
+                        "JOIN model_outputs m ON m.article = a.id " \
                         "WHERE a.id = :article_id")
         print(query)    
         exe = conn.execute(query, {"article_id": article_id})
