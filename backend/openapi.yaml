@@ -1,0 +1,133 @@
+openapi: 3.0.4
+info:
+  title: Election Guard API - OpenAPI 3.0
+  description: |-
+    Article and evaluation access API
+
+    ### Features:
+
+    * Search for articles
+    * Get article by ID
+  version: 1.0.0
+tags:
+  - name: articles
+    description: Access articles and analysis data
+  - name: search
+    description: Filter articles by keyword
+paths:
+  /articles/{articleId}:
+    get:
+      tags:
+        - articles
+      summary: Get article
+      description: Access injested article by ID including its contents, metadata and score.
+      operationId: getArticle
+      parameters:
+        - name: articleId
+          in: path
+          description: ID of article
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Article'
+        '404':
+          description: Article not found
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /search:
+    get:
+      tags:
+        - search
+      summary: Search for articles
+      description: Get articles filtered by keyword
+      operationId: searchQuery
+      parameters:
+        - name: tags
+          in: query
+          description: Keyword to filter by
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SearchResult'
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    Article:
+      type: object
+      properties:
+        title:
+          type: string
+          example: You won't believe what the brown fox did
+        news_outlet:
+          type: string
+          example: Sleepy Dog News
+        url:
+          type: string
+          example: https://sdn.com.au/1234
+        topic:
+          type: string
+          example: sleepy dog discrimination
+        date:
+          type: string
+          example: 1625309472.357246
+        content:
+          type: string
+          example: The quick brown fox jumps over the lazy dog...
+        report:
+          type: string
+          example: Vulnerable because ...
+        score:
+          type: number
+          example: 87.67
+    SearchResult:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 10
+        title:
+          type: string
+          example: You won't believe what the brown fox did
+        topic:
+          type: string
+          example: sleepy dog discrimination
+        news_outlet:
+          type: string
+          example: Sleepy Dog News
+        score:
+          type: number
+          example: 87.67
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      required:
+        - code
+        - message
