@@ -23,7 +23,7 @@ const scoreLabel = (score) => {
 
 // ─── Custom Hook ─────────────────────────────────────────────────────────────
 
-const useArticles = (articles = []) => {
+const useArticles = (articles) => {
   const [query, setQuery] = useState("");
 //   const [country, setCountry] = useState("all");
 //   const [scoreRange, setScoreRange] = useState([0, 100]);
@@ -45,7 +45,7 @@ const useArticles = (articles = []) => {
           // a.score <= scoreRange[1]
         );
       }),
-    [query]
+    [query,articles]
       //, country, scoreRange],
   );
 
