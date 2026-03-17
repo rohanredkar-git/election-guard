@@ -313,7 +313,7 @@ const ArticlesDashboard = () => {
                   article={article}
                   onSelect={setSelectedArticle}
                 />
-              )) : <p className="article-list__empty">No results matching "{query}"</p>}
+              )) : <p className="article-list__empty">{query ? `No results matching "${query}"` : "No articles found"}</p>}
             </div>
           </div>
         </main>
