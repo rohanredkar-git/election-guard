@@ -16,7 +16,7 @@ def fetch_article(article_id):
 #TODO: refactor this to work with pagnination for robustness
 @article_bp.route('',methods=['GET'])
 def fetch_all_articles():
-    stmt = select(Article,ModelOutput).join(ModelOutput,Article.id == ModelOutput.article)
+    stmt = select(Article,ModelOutput).join(ModelOutput,Article.id == ModelOutput.article).order_by(Article.id.desc())
     articles = db.session.execute(stmt).all()
     print(articles)
     return jsonify([{

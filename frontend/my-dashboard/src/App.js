@@ -23,7 +23,7 @@ const scoreLabel = (score) => {
 
 // ─── Custom Hook ─────────────────────────────────────────────────────────────
 
-const useArticles = (articles) => {
+const useArticles = () => {
   const [inputValue, setInputValue] = useState('');
   const [query, setQuery] = useState("");
 //   const [country, setCountry] = useState("all");
@@ -39,23 +39,23 @@ const useArticles = (articles) => {
     if (e.key === 'Escape') { setInputValue(''); setQuery(''); }
   };
 
-  const filtered = useMemo(
-    () =>
-      articles.filter((a) => {
-        const q = query.toLowerCase();
-        return (
-          (a.title.toLowerCase().includes(q) ||
-            a.content.toLowerCase().includes(q)) //&&
-          // (country === "all" || a.country === country) &&
-          // a.score >= scoreRange[0] &&
-          // a.score <= scoreRange[1]
-        );
-      }),
-    [query, articles]
-      //, country, scoreRange],
-  );
+  // const filtered = useMemo(
+  //   () =>
+  //     articles.filter((a) => {
+  //       const q = query.toLowerCase();
+  //       return (
+  //         (a.title.toLowerCase().includes(q) ||
+  //           a.content.toLowerCase().includes(q)) //&&
+  //         // (country === "all" || a.country === country) &&
+  //         // a.score >= scoreRange[0] &&
+  //         // a.score <= scoreRange[1]
+  //       );
+  //     }),
+  //   [query, articles]
+  //     //, country, scoreRange],
+  // );
 
-  return { inputValue, setInputValue, handleKeyDown, query, setQuery, filtered };
+  return { inputValue, setInputValue, handleKeyDown, query, setQuery };
 };
 
 // ─── ScoreBadge ──────────────────────────────────────────────────────────────
@@ -242,13 +242,24 @@ const ArticlesDashboard = () => {
   // //   setScoreRange,
   //   filtered,
   // } = useArticles(articles);
+  
   useEffect(() => {
+    // if (!query) return;
     const getArticles = async () => {
-      const res = await axios.get("http://localhost:5000/articles");
+      const res = await axios.get("http://localhost:5000/search", {
+      params: { q: query }
+      });
       setArticles(res.data);
     };
     getArticles();
-  }, []);
+  }, [query]);
+  // useEffect(() => {
+  //   const getArticles = async () => {
+  //     const res = await axios.get("http://localhost:5000/articles");
+  //     setArticles(res.data);
+  //   };
+  //   getArticles();
+  // }, []);
 
   return (
     <div className="dashboard">
@@ -283,7 +294,7 @@ const ArticlesDashboard = () => {
               </p>
             </div>
 
-            <div className="article-list">
+            {/* <div className="article-list">
               {filtered.length > 0 ? filtered.map((article) => (
                 <ArticleCard
                   key={article.id}
@@ -293,6 +304,16 @@ const ArticlesDashboard = () => {
               )) : 
                 <p className="article-list__empty">
                   {query ? `No results matching "${query}"` : "No articles found"}</p>}
+            </div> */}
+
+            <div className="article-list">
+              {articles.length > 0 ? articles.map((article) => (
+                <ArticleCard
+                  key={article.id}
+                  article={article}
+                  onSelect={setSelectedArticle}
+                />
+              )) : <p className="article-list__empty">No results matching "{query}"</p>}
             </div>
           </div>
         </main>
