@@ -264,7 +264,7 @@ const ArticlesDashboard = () => {
                 <h1 className="page-header__title">ElectionGuard</h1>
               </div>
               <p className="page-header__subtitle">
-                bias scores from 0 (neutral) to 100 (critical)
+                bias scores from 0 (critical) to 100 (neutral)
               </p>
             </div>
 
