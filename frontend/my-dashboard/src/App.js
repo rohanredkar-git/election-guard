@@ -24,6 +24,7 @@ const scoreLabel = (score) => {
 // ─── Custom Hook ─────────────────────────────────────────────────────────────
 
 const useArticles = (articles) => {
+  const [inputValue, setInputValue] = useState('');
   const [query, setQuery] = useState("");
 //   const [country, setCountry] = useState("all");
 //   const [scoreRange, setScoreRange] = useState([0, 100]);
@@ -32,6 +33,11 @@ const useArticles = (articles) => {
 //     () => ["all", ...new Set(articles.map((a) => a.country))],
 //     [],
 //   );
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') setQuery(inputValue);
+    if (e.key === 'Escape') { setInputValue(''); setQuery(''); }
+  };
 
   const filtered = useMemo(
     () =>
@@ -45,20 +51,11 @@ const useArticles = (articles) => {
           // a.score <= scoreRange[1]
         );
       }),
-    [query,articles]
+    [query, articles]
       //, country, scoreRange],
   );
 
-  return {
-    query,
-    setQuery,
-//     country,
-//     setCountry,
-//     scoreRange,
-//     setScoreRange,
-//     countries,
-    filtered,
-  };
+  return { inputValue, setInputValue, handleKeyDown, query, setQuery, filtered };
 };
 
 // ─── ScoreBadge ──────────────────────────────────────────────────────────────
@@ -88,14 +85,14 @@ const ScoreBadge = ({ score, size = "md" }) => {
 
 // ─── SearchBar ───────────────────────────────────────────────────────────────
 
-const SearchBar = ({ value, onChange }) => {
-  const [draft, setDraft] = React.useState(value);
+const SearchBar = ({ value, onChange, onKeyDown }) => {
+  // const [draft, setDraft] = React.useState(value);
 
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") {
-      onChange(draft);
-    }
-  };
+  // const handleKeyDown = (e) => {
+  //   if (e.key === "Enter") {
+  //     onChange(draft);
+  //   }
+  // };
   return (
     <div className="search-bar">
       <Search size={16} color="#64748b" />
@@ -105,9 +102,10 @@ const SearchBar = ({ value, onChange }) => {
         placeholder="Search articles…"
         // value={value}
         // onChange={(e) => onChange(e.target.value)}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={handleKeyDown}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
+        
       />
     </div>
   );
@@ -115,7 +113,7 @@ const SearchBar = ({ value, onChange }) => {
 
 // ─── NavBar ──────────────────────────────────────────────────────────────────
 
-const NavBar = ({ onBack, query, setQuery }) => (
+const NavBar = ({ onBack, inputValue, setInputValue, handleKeyDown }) => (
   <div className="navbar">
     <div className="navbar__left">
       {onBack ? (
@@ -126,7 +124,7 @@ const NavBar = ({ onBack, query, setQuery }) => (
         <span className="navbar__brand">ElectionGuard</span>
       )}
     </div>
-    <SearchBar value={query} onChange={setQuery} />
+    <SearchBar value={inputValue} onChange={setInputValue} onKeyDown={handleKeyDown} />
   </div>
 );
 
@@ -233,16 +231,17 @@ const ArticlesDashboard = () => {
   const [selectedArticle, setSelectedArticle] = useState(null);
   const [articles, setArticles] = useState([]);
 
-  const {
-    query,
-    setQuery,
-  //   country,
-  //   setCountry,
-  //   countries,
-  //   scoreRange,
-  //   setScoreRange,
-    filtered,
-  } = useArticles(articles);
+  const { inputValue, setInputValue, handleKeyDown, query, filtered } = useArticles(articles);
+  // const {
+  //   query,
+  //   setQuery,
+  // //   country,
+  // //   setCountry,
+  // //   countries,
+  // //   scoreRange,
+  // //   setScoreRange,
+  //   filtered,
+  // } = useArticles(articles);
   useEffect(() => {
     const getArticles = async () => {
       const res = await axios.get("http://localhost:5000/articles");
@@ -255,8 +254,9 @@ const ArticlesDashboard = () => {
     <div className="dashboard">
       <NavBar
         onBack={selectedArticle ? () => setSelectedArticle(null) : null}
-        query={query}
-        setQuery={setQuery}
+        inputValue={inputValue}
+        setInputValue={setInputValue}
+        handleKeyDown={handleKeyDown}
       />
 
       {selectedArticle ? (
@@ -284,13 +284,15 @@ const ArticlesDashboard = () => {
             </div>
 
             <div className="article-list">
-              {filtered.map((article) => (
+              {filtered.length > 0 ? filtered.map((article) => (
                 <ArticleCard
                   key={article.id}
                   article={article}
                   onSelect={setSelectedArticle}
                 />
-              ))}
+              )) : 
+                <p className="article-list__empty">
+                  {query ? `No results matching "${query}"` : "No articles found"}</p>}
             </div>
           </div>
         </main>
