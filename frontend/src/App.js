@@ -23,8 +23,9 @@ const scoreLabel = (score) => {
 
 // ─── Custom Hook ─────────────────────────────────────────────────────────────
 
-// const useArticles = () => {
-//   const [query, setQuery] = useState("");
+const useArticles = () => {
+  const [inputValue, setInputValue] = useState('');
+  const [query, setQuery] = useState("");
 //   const [country, setCountry] = useState("all");
 //   const [scoreRange, setScoreRange] = useState([0, 100]);
 
@@ -33,32 +34,29 @@ const scoreLabel = (score) => {
 //     [],
 //   );
 
-//   const filtered = useMemo(
-//     () =>
-//       articles.filter((a) => {
-//         const q = query.toLowerCase();
-//         return (
-//           (a.headline.toLowerCase().includes(q) ||
-//             a.preview.toLowerCase().includes(q)) &&
-//           (country === "all" || a.country === country) &&
-//           a.score >= scoreRange[0] &&
-//           a.score <= scoreRange[1]
-//         );
-//       }),
-//     [query, country, scoreRange],
-//   );
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') setQuery(inputValue);
+    if (e.key === 'Escape') { setInputValue(''); setQuery(''); }
+  };
 
-//   return {
-//     query,
-//     setQuery,
-//     country,
-//     setCountry,
-//     scoreRange,
-//     setScoreRange,
-//     countries,
-//     filtered,
-//   };
-// };
+  // const filtered = useMemo(
+  //   () =>
+  //     articles.filter((a) => {
+  //       const q = query.toLowerCase();
+  //       return (
+  //         (a.title.toLowerCase().includes(q) ||
+  //           a.content.toLowerCase().includes(q)) //&&
+  //         // (country === "all" || a.country === country) &&
+  //         // a.score >= scoreRange[0] &&
+  //         // a.score <= scoreRange[1]
+  //       );
+  //     }),
+  //   [query, articles]
+  //     //, country, scoreRange],
+  // );
+
+  return { inputValue, setInputValue, handleKeyDown, query, setQuery };
+};
 
 // ─── ScoreBadge ──────────────────────────────────────────────────────────────
 
@@ -87,22 +85,35 @@ const ScoreBadge = ({ score, size = "md" }) => {
 
 // ─── SearchBar ───────────────────────────────────────────────────────────────
 
-const SearchBar = ({ value, onChange }) => (
-  <div className="search-bar">
-    <Search size={16} color="#64748b" />
-    <input
-      type="text"
-      className="search-bar__input"
-      placeholder="Search articles…"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  </div>
-);
+const SearchBar = ({ value, onChange, onKeyDown }) => {
+  // const [draft, setDraft] = React.useState(value);
+
+  // const handleKeyDown = (e) => {
+  //   if (e.key === "Enter") {
+  //     onChange(draft);
+  //   }
+  // };
+  return (
+    <div className="search-bar">
+      <Search size={16} color="#64748b" />
+      <input
+        type="text"
+        className="search-bar__input"
+        placeholder="Search articles…"
+        // value={value}
+        // onChange={(e) => onChange(e.target.value)}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
+        
+      />
+    </div>
+  );
+};
 
 // ─── NavBar ──────────────────────────────────────────────────────────────────
 
-const NavBar = ({ onBack }) => (
+const NavBar = ({ onBack, inputValue, setInputValue, handleKeyDown }) => (
   <div className="navbar">
     <div className="navbar__left">
       {onBack ? (
@@ -113,61 +124,61 @@ const NavBar = ({ onBack }) => (
         <span className="navbar__brand">ElectionGuard</span>
       )}
     </div>
-    {/* <SearchBar value={query} onChange={setQuery} /> */}
+    <SearchBar value={inputValue} onChange={setInputValue} onKeyDown={handleKeyDown} />
   </div>
 );
 
 // ─── FilterSidebar ───────────────────────────────────────────────────────────
 
-const FilterSidebar = ({
-  country,
-  setCountry,
-  countries,
-  scoreRange,
-  setScoreRange,
-}) => (
-  <aside className="sidebar">
-    <p className="sidebar__heading">Filters</p>
+// const FilterSidebar = ({
+//   country,
+//   setCountry,
+//   countries,
+//   scoreRange,
+//   setScoreRange,
+// }) => (
+//   <aside className="sidebar">
+//     <p className="sidebar__heading">Filters</p>
 
-    <div className="sidebar__group">
-      <label className="sidebar__label">Country</label>
-      <select
-        className="sidebar__select"
-        value={country}
-        onChange={(e) => setCountry(e.target.value)}
-      >
-        {countries.map((c) => (
-          <option key={c} value={c}>
-            {c === "all" ? "All Countries" : c}
-          </option>
-        ))}
-      </select>
-    </div>
+//     <div className="sidebar__group">
+//       <label className="sidebar__label">Country</label>
+//       <select
+//         className="sidebar__select"
+//         value={country}
+//         onChange={(e) => setCountry(e.target.value)}
+//       >
+//         {countries.map((c) => (
+//           <option key={c} value={c}>
+//             {c === "all" ? "All Countries" : c}
+//           </option>
+//         ))}
+//       </select>
+//     </div>
 
-    <div>
-      <label className="sidebar__label">Bias Score</label>
-      {["min", "max"].map((bound, i) => (
-        <input
-          key={bound}
-          type="range"
-          min="0"
-          max="100"
-          className="sidebar__range"
-          value={scoreRange[i]}
-          onChange={(e) => {
-            const val = parseInt(e.target.value);
-            setScoreRange(
-              i === 0 ? [val, scoreRange[1]] : [scoreRange[0], val],
-            );
-          }}
-        />
-      ))}
-      <p className="sidebar__range-label">
-        {scoreRange[0]} – {scoreRange[1]}
-      </p>
-    </div>
-  </aside>
-);
+//     <div>
+//       <label className="sidebar__label">Bias Score</label>
+//       {["min", "max"].map((bound, i) => (
+//         <input
+//           key={bound}
+//           type="range"
+//           min="0"
+//           max="100"
+//           className="sidebar__range"
+//           value={scoreRange[i]}
+//           onChange={(e) => {
+//             const val = parseInt(e.target.value);
+//             setScoreRange(
+//               i === 0 ? [val, scoreRange[1]] : [scoreRange[0], val],
+//             );
+//           }}
+//         />
+//       ))}
+//       <p className="sidebar__range-label">
+//         {scoreRange[0]} – {scoreRange[1]}
+//       </p>
+//     </div>
+//   </aside>
+// );
 
 // ─── ArticleCard ─────────────────────────────────────────────────────────────
 
@@ -220,28 +231,43 @@ const ArticlesDashboard = () => {
   const [selectedArticle, setSelectedArticle] = useState(null);
   const [articles, setArticles] = useState([]);
 
+  const { inputValue, setInputValue, handleKeyDown, query, filtered } = useArticles(articles);
   // const {
   //   query,
   //   setQuery,
-  //   country,
-  //   setCountry,
-  //   countries,
-  //   scoreRange,
-  //   setScoreRange,
+  // //   country,
+  // //   setCountry,
+  // //   countries,
+  // //   scoreRange,
+  // //   setScoreRange,
   //   filtered,
-  // } = useArticles();
+  // } = useArticles(articles);
+  
   useEffect(() => {
+    // if (!query) return;
     const getArticles = async () => {
-      const res = await axios.get("http://localhost:5000/articles");
+      const res = await axios.get("http://localhost:5000/search", {
+      params: { q: query }
+      });
       setArticles(res.data);
     };
     getArticles();
-  }, []);
+  }, [query]);
+  // useEffect(() => {
+  //   const getArticles = async () => {
+  //     const res = await axios.get("http://localhost:5000/articles");
+  //     setArticles(res.data);
+  //   };
+  //   getArticles();
+  // }, []);
 
   return (
     <div className="dashboard">
       <NavBar
         onBack={selectedArticle ? () => setSelectedArticle(null) : null}
+        inputValue={inputValue}
+        setInputValue={setInputValue}
+        handleKeyDown={handleKeyDown}
       />
 
       {selectedArticle ? (
@@ -264,18 +290,30 @@ const ArticlesDashboard = () => {
                 <h1 className="page-header__title">ElectionGuard</h1>
               </div>
               <p className="page-header__subtitle">
-                bias scores from 0 (neutral) to 100 (critical)
+                bias scores from 0 (critical) to 100 (neutral)
               </p>
             </div>
 
-            <div className="article-list">
-              {articles.map((article) => (
+            {/* <div className="article-list">
+              {filtered.length > 0 ? filtered.map((article) => (
                 <ArticleCard
                   key={article.id}
                   article={article}
                   onSelect={setSelectedArticle}
                 />
-              ))}
+              )) : 
+                <p className="article-list__empty">
+                  {query ? `No results matching "${query}"` : "No articles found"}</p>}
+            </div> */}
+
+            <div className="article-list">
+              {articles.length > 0 ? articles.map((article) => (
+                <ArticleCard
+                  key={article.id}
+                  article={article}
+                  onSelect={setSelectedArticle}
+                />
+              )) : <p className="article-list__empty">{query ? `No results matching "${query}"` : "No articles found"}</p>}
             </div>
           </div>
         </main>
