@@ -8,10 +8,29 @@ import "./App.css";
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const scoreColor = (score) => {
-  if (score >= 80) return "#22c55e";
-  if (score >= 60) return "#eab308";
-  if (score >= 40) return "#f97316";
-  return "#ef4444";
+  const stops = [
+    { pos: 0,   r: 0xef, g: 0x44, b: 0x44 }, // #ef4444 red
+    { pos: 33,  r: 0xf9, g: 0x73, b: 0x16 }, // #f97316 orange
+    { pos: 66,  r: 0xea, g: 0xb3, b: 0x08 }, // #eab308 yellow
+    { pos: 100, r: 0x22, g: 0xc5, b: 0x5e }, // #22c55e green
+  ];
+
+  const clamped = Math.min(100, Math.max(0, score));
+
+  let lo = stops[0], hi = stops[1];
+  for (let i = 0; i < stops.length - 1; i++) {
+    if (clamped <= stops[i + 1].pos) {
+      lo = stops[i];
+      hi = stops[i + 1];
+      break;
+    }
+  }
+
+  const t = (clamped - lo.pos) / (hi.pos - lo.pos);
+  const r = Math.round(lo.r + t * (hi.r - lo.r));
+  const g = Math.round(lo.g + t * (hi.g - lo.g));
+  const b = Math.round(lo.b + t * (hi.b - lo.b));
+  return `rgb(${r},${g},${b})`;
 };
 
 const scoreLabel = (score) => {
@@ -26,59 +45,174 @@ const scoreLabel = (score) => {
 const useArticles = () => {
   const [inputValue, setInputValue] = useState('');
   const [query, setQuery] = useState("");
-//   const [country, setCountry] = useState("all");
-//   const [scoreRange, setScoreRange] = useState([0, 100]);
+  const [country, setCountry] = useState("all");
+  const [scoreRange, setScoreRange] = useState([0, 100]);
+  const [filterVersion, setFilterVersion] = useState(0);
 
-//   const countries = useMemo(
-//     () => ["all", ...new Set(articles.map((a) => a.country))],
-//     [],
-//   );
+  const applyFilter = () => setFilterVersion(v => v + 1);
+
+  //TODO: Fix countries as needed
+  const countries = ["all"];
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') setQuery(inputValue);
-    if (e.key === 'Escape') { setInputValue(''); setQuery(''); }
+    if (e.key === 'Escape') setInputValue('');
   };
 
-  // const filtered = useMemo(
-  //   () =>
-  //     articles.filter((a) => {
-  //       const q = query.toLowerCase();
-  //       return (
-  //         (a.title.toLowerCase().includes(q) ||
-  //           a.content.toLowerCase().includes(q)) //&&
-  //         // (country === "all" || a.country === country) &&
-  //         // a.score >= scoreRange[0] &&
-  //         // a.score <= scoreRange[1]
-  //       );
-  //     }),
-  //   [query, articles]
-  //     //, country, scoreRange],
-  // );
-
-  return { inputValue, setInputValue, handleKeyDown, query, setQuery };
+  return {
+    inputValue, setInputValue, handleKeyDown, query, setQuery,
+    country, setCountry,
+    countries,
+    scoreRange, setScoreRange,filterVersion,
+    applyFilter,
+  };
 };
 
 // ─── ScoreBadge ──────────────────────────────────────────────────────────────
 
+// const ScoreBadge = ({ score, size = "md" }) => {
+//   const color = scoreColor(score);
+//   return (
+//     <div className="score-badge">
+//       <span
+//         className={`score-badge__number score-badge__number--${size}`}
+//         style={{ color }}
+//       >
+//         {score}
+//       </span>
+//       <span className="score-badge__label" style={{ color }}>
+//         {scoreLabel(score)}
+//       </span>
+//       <div className={`score-badge__bar-track score-badge__bar-track--${size}`}>
+//         <div
+//           className="score-badge__bar-fill"
+//           style={{ width: `${score}%`, background: color }}
+//         />
+//       </div>
+//     </div>
+//   );
+// };
+
 const ScoreBadge = ({ score, size = "md" }) => {
   const color = scoreColor(score);
+  const [animatedScore, setAnimatedScore] = React.useState(0);
+
+  React.useEffect(() => {
+    setAnimatedScore(0);
+    const raf = requestAnimationFrame(() => {
+      setTimeout(() => setAnimatedScore(score), 50);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [score]);
+
+  const sizes = { sm: 80, md: 110, lg: 140 };
+  const diameter = sizes[size] ?? 110;
+  const strokeWidth = diameter * 0.09;
+  const radius = (diameter - strokeWidth) / 2;
+  const cx = diameter / 2;
+  const cy = diameter / 2;
+
+  const startAngle = 150;
+  const totalAngle = 240;
+  const fillAngle = (animatedScore / 100) * totalAngle;
+
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const arcPath = (start, sweep) => {
+    const end = start + sweep;
+    const x1 = cx + radius * Math.cos(toRad(start));
+    const y1 = cy + radius * Math.sin(toRad(start));
+    const x2 = cx + radius * Math.cos(toRad(end));
+    const y2 = cy + radius * Math.sin(toRad(end));
+    const large = sweep > 180 ? 1 : 0;
+    return `M ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2}`;
+  };
+
+  // Circumference of the fill arc at full (for dash technique)
+  const fullArcLength = (totalAngle / 360) * 2 * Math.PI * radius;
+  const fillLength = (animatedScore / 100) * fullArcLength;
+
+  const fontSizes = { sm: "1.1rem", md: "1.5rem", lg: "2rem" };
+  const labelSizes = { sm: "0.55rem", md: "0.65rem", lg: "0.8rem" };
+  const glowId = `glow-${size}`;
+
   return (
-    <div className="score-badge">
-      <span
-        className={`score-badge__number score-badge__number--${size}`}
-        style={{ color }}
-      >
-        {score}
-      </span>
-      <span className="score-badge__label" style={{ color }}>
-        {scoreLabel(score)}
-      </span>
-      <div className={`score-badge__bar-track score-badge__bar-track--${size}`}>
-        <div
-          className="score-badge__bar-fill"
-          style={{ width: `${score}%`, background: color }}
+    <div
+      className="score-badge"
+      style={{ position: "relative", display: "inline-flex", flexDirection: "column", alignItems: "center" }}
+    >
+      <svg width={diameter} height={diameter} style={{ display: "block", overflow: "visible" }}>
+        <defs>
+          <filter id={glowId} x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="6" result="blur1" />
+            <feGaussianBlur stdDeviation="12" result="blur2" />
+            <feFlood floodColor={color} floodOpacity="0.4" result="color" />
+            <feComposite in="color" in2="blur1" operator="in" result="glow1" />
+            <feComposite in="color" in2="blur2" operator="in" result="glow2" />
+            <feMerge>
+              <feMergeNode in="glow2" />
+              <feMergeNode in="glow1" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        {/* Track arc */}
+        <path
+          d={arcPath(startAngle, totalAngle)}
+          fill="none"
+          stroke="var(--score-track, #e5e7eb)"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
         />
-      </div>
+
+        {/* Fill arc — animated via stroke-dasharray */}
+        {score > 0 && (
+          <path
+            d={arcPath(startAngle, totalAngle)}
+            fill="none"
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            // filter={`url(#${glowId})`}
+            strokeDasharray={`${fillLength} ${fullArcLength}`}
+            strokeDashoffset="0"
+            style={{
+              transition: "stroke-dasharray 0.9s cubic-bezier(0.33, 1, 0.68, 1)",
+            }}
+          />
+        )}
+
+        {/* Score number */}
+        <text
+          x={cx}
+          y={cy - diameter * 0.04}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fill={color}
+          fontSize={fontSizes[size]}
+          fontWeight="700"
+          fontFamily="inherit"
+          // filter={`url(#${glowId})`}
+          // style={{ filter: `drop-shadow(0 0 8px ${color}99)` }}
+        >
+          {score}
+        </text>
+
+        {/* Label */}
+        <text
+          x={cx}
+          y={cy + diameter * 0.18}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fill={color}
+          fontSize={labelSizes[size]}
+          fontWeight="500"
+          fontFamily="inherit"
+          letterSpacing="0.05em"
+        >
+          {scoreLabel(score)}
+        </text>
+      </svg>
     </div>
   );
 };
@@ -179,6 +313,63 @@ const NavBar = ({ onBack, inputValue, setInputValue, handleKeyDown }) => (
 //     </div>
 //   </aside>
 // );
+const FilterSidebar = ({
+  country,
+  setCountry,
+  countries,
+  scoreRange,
+  setScoreRange,
+  onApplyFilter,
+}) => (
+  <aside className="sidebar">
+    <p className="sidebar__heading">Filters</p>
+    <div className="sidebar__group">
+      <label className="sidebar__label">Country</label>
+      <select
+        className="sidebar__select"
+        value={country}
+        onChange={(e) => setCountry(e.target.value)}
+      >
+        {countries.map((c) => (
+          <option key={c} value={c}>
+            {c === "all" ? "All Countries" : c}
+          </option>
+        ))}
+      </select>
+    </div>
+    <div>
+      <label className="sidebar__label">Bias Score</label>
+      <div className="sidebar__score-range">
+        <input
+          type="number"
+          min="0"
+          max="100"
+          className="sidebar__number"
+          value={scoreRange[0]}
+          onChange={(e) => {
+            const val = Math.min(parseInt(e.target.value) || 0, scoreRange[1]);
+            setScoreRange([val, scoreRange[1]]);
+          }}
+        />
+        <span className="sidebar__range-separator">–</span>
+        <input
+          type="number"
+          min="0"
+          max="100"
+          className="sidebar__number"
+          value={scoreRange[1]}
+          onChange={(e) => {
+            const val = Math.max(parseInt(e.target.value) || 0, scoreRange[0]);
+            setScoreRange([scoreRange[0], val]);
+          }}
+        />
+      </div>
+      <button className="sidebar__apply-btn" onClick={onApplyFilter}>
+        Apply Filter
+      </button>
+    </div>
+  </aside>
+);
 
 // ─── ArticleCard ─────────────────────────────────────────────────────────────
 
@@ -231,7 +422,13 @@ const ArticlesDashboard = () => {
   const [selectedArticle, setSelectedArticle] = useState(null);
   const [articles, setArticles] = useState([]);
 
-  const { inputValue, setInputValue, handleKeyDown, query, filtered } = useArticles(articles);
+  // const { inputValue, setInputValue, handleKeyDown, query, filtered } = useArticles(articles);
+  const {
+    inputValue, setInputValue, handleKeyDown, query, setQuery,
+    country, setCountry,
+    countries,
+    scoreRange, setScoreRange,filterVersion, applyFilter,
+  } = useArticles();
   // const {
   //   query,
   //   setQuery,
@@ -242,17 +439,23 @@ const ArticlesDashboard = () => {
   // //   setScoreRange,
   //   filtered,
   // } = useArticles(articles);
+  // const handleApplyFilter = async () => {
+  //   const res = await axios.get("http://localhost:5000/search", {
+  //     params: { q: query, country, minScore: scoreRange[0], maxScore: scoreRange[1] }
+  //   });
+  //   setArticles(res.data);
+  // };
   
   useEffect(() => {
     // if (!query) return;
     const getArticles = async () => {
       const res = await axios.get("http://localhost:5000/search", {
-      params: { q: query }
+      params: { q: query, country, minScore: scoreRange[0], maxScore: scoreRange[1] }
       });
       setArticles(res.data);
     };
     getArticles();
-  }, [query]);
+  }, [query, filterVersion]);
   // useEffect(() => {
   //   const getArticles = async () => {
   //     const res = await axios.get("http://localhost:5000/articles");
@@ -273,14 +476,15 @@ const ArticlesDashboard = () => {
       {selectedArticle ? (
         <ArticleDetail article={selectedArticle} />
       ) : (
-        // <div className="dashboard__body">
-        //   <FilterSidebar
-        //     country={country}
-        //     setCountry={setCountry}
-        //     countries={countries}
-        //     scoreRange={scoreRange}
-        //     setScoreRange={setScoreRange}
-        //   />
+        <div className="dashboard__body">
+          <FilterSidebar
+            country={country}
+            setCountry={setCountry}
+            countries={countries}
+            scoreRange={scoreRange}
+            setScoreRange={setScoreRange}
+            onApplyFilter={applyFilter}
+          />
 
         <main className="dashboard__main">
           <div className="dashboard__content">
@@ -309,7 +513,8 @@ const ArticlesDashboard = () => {
             <div className="article-list">
               {articles.length > 0 ? articles.map((article) => (
                 <ArticleCard
-                  key={article.id}
+                  // key={article.id}
+                  key={`${article.id}-${query}-${filterVersion}`}
                   article={article}
                   onSelect={setSelectedArticle}
                 />
