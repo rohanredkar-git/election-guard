@@ -13,12 +13,48 @@ def fetch_search_results():
     #     return jsonify(result), 200
     # return "Something went wrong", 500
     query_text = request.args.get('q', '')
-    country_text = request.args.get('country', '')
-    news_provider_text = request.args.get('nProvider','')
+    # country_text = request.args.get('country', '')
+    # news_provider_text = request.args.get('nProvider','')
+    countries         = request.args.getlist('country')   # e.g. ?country=US&country=UK
+    news_providers    = request.args.getlist('nProvider')
+    print(countries)
+    print(news_providers)
     min_score = int(request.args.get('minScore', '0'))
     max_score = int(request.args.get('maxScore', '100'))
-    
-    stmt = select(Article, ModelOutput).join(ModelOutput, Article.id == ModelOutput.article).where((ModelOutput.outputs["score"].as_float()>=min_score) & (ModelOutput.outputs["score"].as_float()<=max_score) & ((Article.title.ilike(f'%{query_text}%')) | (Article.content.ilike(f'%{query_text}%')))).order_by(Article.id.desc())
+    sort = request.args.get('sort', 'newest')
+
+    stmt = (
+        select(Article, ModelOutput)
+        .join(ModelOutput, Article.id == ModelOutput.article)
+        .where(
+            (ModelOutput.outputs["score"].as_float() >= min_score) &
+            (ModelOutput.outputs["score"].as_float() <= max_score) &
+            (
+                (Article.title.ilike(f'%{query_text}%')) |
+                (Article.content.ilike(f'%{query_text}%'))
+            )
+        )
+    )
+
+    if countries and countries != ['all'] and countries != ['']:
+        stmt = stmt.where(
+            Article.news_outlet["country"].as_string().in_(countries)
+        )
+
+    if news_providers and news_providers != ['all'] and news_providers != ['']:
+        stmt = stmt.where(
+            Article.news_outlet["name"].as_string().in_(news_providers)
+        )
+
+    if sort == "oldest":
+        stmt = stmt.order_by(Article.id.asc())
+    elif sort == "highest_score":
+        stmt = stmt.order_by(ModelOutput.outputs["score"].as_float().desc())
+    elif sort == "lowest_score":
+        stmt = stmt.order_by(ModelOutput.outputs["score"].as_float().asc())
+    else:
+        stmt = stmt.order_by(Article.id.desc())
+    # stmt = select(Article, ModelOutput).join(ModelOutput, Article.id == ModelOutput.article).where((ModelOutput.outputs["score"].as_float()>=min_score) & (ModelOutput.outputs["score"].as_float()<=max_score) & ((Article.title.ilike(f'%{query_text}%')) | (Article.content.ilike(f'%{query_text}%')))).order_by(Article.id.desc())
     
     articles = db.session.execute(stmt).all()
     

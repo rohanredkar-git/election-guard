@@ -45,11 +45,11 @@ const scoreLabel = (score) => {
 const useArticles = () => {
   const [inputValue, setInputValue] = useState('');
   const [query, setQuery] = useState("");
-  const [country, setCountry] = useState([]);
+  const [country, setCountry] = useState('');
   const [scoreRange, setScoreRange] = useState([0, 100]);
-  const [nProvider, setNProvider] = useState([]);
+  const [nProvider, setNProvider] = useState('');
   const [filterVersion, setFilterVersion] = useState(0);
-
+  const [sort, setSort] = useState("newest");
   const applyFilter = () => setFilterVersion(v => v + 1);
 
   //TODO: Fix countries as needed
@@ -58,12 +58,19 @@ const useArticles = () => {
 
   useEffect(() => {
     const getFilterOptions = async () => {
-      const [countriesRes, providersRes] = await Promise.all([
-        axios.get("http://localhost:5000/filters/countries"),
-        axios.get("http://localhost:5000/filters/providers"),
-      ]);
-      setCountries(["all", ...countriesRes.data]);
-      setNProviders(["all", ...providersRes.data]);
+      const outletRes = await axios.get("http://localhost:5000/outlets")
+      console.log(outletRes);
+      let countries_set = new Set();
+      outletRes.data.forEach(element => {
+        countries_set.add(element.country)
+      });
+      console.log(countries_set);
+      let news_prov_set = new Set();
+      outletRes.data.forEach(element => {
+        news_prov_set.add(element.name)
+      });
+      setCountries(["all", ...countries_set]);
+      setNProviders(["all", ...news_prov_set]);
     };
     getFilterOptions();
   }, []);
@@ -78,7 +85,7 @@ const useArticles = () => {
     country, setCountry,
     countries, nProviders,
     scoreRange, setScoreRange,filterVersion,
-    applyFilter, nProvider, setNProvider
+    applyFilter, nProvider, setNProvider, sort, setSort
   };
 };
 
@@ -442,34 +449,189 @@ const ArticleCard = ({ article, onSelect }) => (
 
 // ─── ArticleDetail ───────────────────────────────────────────────────────────
 
-const ArticleDetail = ({ article }) => (
-  <div className="article-detail">
-    <article className="article-detail__card">
-      <div className="article-detail__header">
-        <div className="article-detail__meta">
-          <h1 className="article-detail__headline">{article.title}</h1>
-          <a
-            className="article-detail__link"
-            href={article.url}
-            target="_blank"
-          >
-            {"Continue to article"}
-          </a>
-          {/* <div className="article-detail__tags">
-            <span className="tag tag--sentiment tag--lg">
-              {article.sentiment}
-            </span>
-            <span className="tag tag--country tag--lg"></span>
-          </div> */}
-        </div>
-        <div className="article-detail__score">
-          <ScoreBadge score={article.score.score} size="lg" />
-        </div>
+// const ArticleDetail = ({ article }) => (
+//   <div className="article-detail">
+//     <article className="article-detail__card">
+//       <div className="article-detail__header">
+//         <div className="article-detail__meta">
+//           <h1 className="article-detail__headline">{article.title}</h1>
+//           <a
+//             className="article-detail__link"
+//             href={article.url}
+//             target="_blank"
+//           >
+//             {"Continue to article"}
+//           </a>
+//         </div>
+//         <div className="article-detail__score">
+//           <ScoreBadge score={article.score.score} size="lg" />
+//         </div>
+//       </div>
+//       <p className="article-detail__body">{article.content}</p>
+//     </article>
+//   </div>
+// );
+
+const ScoreBreakdown = ({ outputs }) => {
+  const { breakdown, evidence, signals, risk, score } = outputs;
+ 
+  const BreakdownBar = ({ label, value }) => (
+    <div className="breakdown__row">
+      <span className="breakdown__row-label">{label}</span>
+      <div className="breakdown__bar-track">
+        <div
+          className="breakdown__bar-fill"
+          style={{ width: `${value}%`, background: scoreColor(value) }}
+        />
       </div>
-      <p className="article-detail__body">{article.content}</p>
-    </article>
-  </div>
-);
+      <span className="breakdown__row-value" style={{ color: scoreColor(value) }}>
+        {value}
+      </span>
+    </div>
+  );
+ 
+  const Section = ({ title, children }) => (
+    <div className="breakdown__section">
+      <h3 className="breakdown__section-title">{title}</h3>
+      {children}
+    </div>
+  );
+ 
+  const TagList = ({ items }) =>
+    items && items.length > 0 ? (
+      <div className="breakdown__tags">
+        {items.map((item, i) => (
+          <span key={i} className="breakdown__tag">{item}</span>
+        ))}
+      </div>
+    ) : (
+      <span className="breakdown__empty">None detected</span>
+    );
+ 
+  const ScoreRow = ({ label, value }) => (
+    <div className="breakdown__kv-row">
+      <span className="breakdown__kv-label">{label}</span>
+      <span className="breakdown__kv-value" style={{ color: scoreColor(parseFloat(value) * 100) }}>
+        {typeof value === "number" ? `${(value * 100).toFixed(0)}%` : value}
+      </span>
+    </div>
+  );
+ 
+  return (
+    <div className="breakdown">
+ 
+      {/* Overall score bar */}
+      <Section title="Score Breakdown">
+        {breakdown && (
+          <>
+            <BreakdownBar label="Emotional Tone" value={breakdown.emotional ?? 0} />
+            <BreakdownBar label="Source Integrity" value={breakdown.integrity ?? 0} />
+            <BreakdownBar label="Intent Clarity" value={breakdown.intent ?? 0} />
+            <BreakdownBar label="Writing Style" value={breakdown.style ?? 0} />
+          </>
+        )}
+      </Section>
+ 
+      {/* Emotional model */}
+      {evidence?.emotions && Object.keys(evidence.emotions).length > 0 && (
+        <Section title="[1] Emotional Model (EIN Path)">
+          {Object.entries(evidence.emotions).map(([emotion, val]) => (
+            <ScoreRow key={emotion} label={emotion} value={val} />
+          ))}
+        </Section>
+      )}
+ 
+      {/* Topic / intent model */}
+      {evidence?.topics && Object.keys(evidence.topics).length > 0 && (
+        <Section title="[2] Topic Model (Intent Check)">
+          {Object.entries(evidence.topics).map(([topic, val]) => (
+            <ScoreRow key={topic} label={topic} value={val} />
+          ))}
+        </Section>
+      )}
+ 
+      {/* Entity model */}
+      {evidence?.entities && Object.keys(evidence.entities).length > 0 && (
+        <Section title="[3] Entity Model (Source Density)">
+          {Object.entries(evidence.entities).map(([type, items]) =>
+            items && items.length > 0 ? (
+              <div key={type} className="breakdown__entity-row">
+                <span className="breakdown__entity-type">{type}</span>
+                <TagList items={items} />
+              </div>
+            ) : null
+          )}
+        </Section>
+      )}
+ 
+      {/* Linguistic markers */}
+      {evidence?.linguistic && Object.keys(evidence.linguistic).length > 0 && (
+        <Section title="[4] Linguistic Markers (Problematic Keywords)">
+          {Object.entries(evidence.linguistic).map(([category, words]) => (
+            <div key={category} className="breakdown__entity-row">
+              <span className="breakdown__entity-type">{category}</span>
+              <TagList items={words} />
+            </div>
+          ))}
+        </Section>
+      )}
+ 
+      {/* Detected signals */}
+      {signals && signals.length > 0 && (
+        <Section title="[5] Detected Signals">
+          <ul className="breakdown__signals">
+            {signals.map((signal, i) => (
+              <li key={i} className="breakdown__signal-item">
+                {typeof signal === "string" ? signal : JSON.stringify(signal)}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+    </div>
+  );
+};
+ 
+// ─── ArticleDetail ────────────────────────────────────────────────────────────
+ 
+const ArticleDetail = ({ article }) => {
+  const [showBreakdown, setShowBreakdown] = React.useState(false);
+ 
+  return (
+    <div className="article-detail">
+      <article className="article-detail__card">
+        <div className="article-detail__header">
+          <div className="article-detail__meta">
+            <h1 className="article-detail__headline">{article.title}</h1>
+            <a
+              className="article-detail__link"
+              href={article.url}
+              target="_blank"
+            >
+              Continue to article
+            </a>
+          </div>
+ 
+          <div className="article-detail__score">
+            <ScoreBadge score={article.score.score} size="lg" />
+            <button
+              className={`breakdown-toggle-btn ${showBreakdown ? "breakdown-toggle-btn--active" : ""}`}
+              onClick={() => setShowBreakdown((v) => !v)}
+            >
+              {showBreakdown ? "Show Article" : "Show Breakdown"}
+            </button>
+          </div>
+        </div>
+ 
+        {showBreakdown ? (
+          <ScoreBreakdown outputs={article.score} />
+        ) : (
+          <p className="article-detail__body">{article.content}</p>
+        )}
+      </article>
+    </div>
+  );
+};
 
 // ─── ArticlesDashboard (root) ─────────────────────────────────────────────────
 
@@ -482,7 +644,7 @@ const ArticlesDashboard = () => {
     inputValue, setInputValue, handleKeyDown, query, setQuery,
     country, setCountry,
     countries, nProvider, setNProvider, nProviders,
-    scoreRange, setScoreRange,filterVersion, applyFilter,
+    scoreRange, setScoreRange,filterVersion, applyFilter, sort, setSort
   } = useArticles();
   // const {
   //   query,
@@ -505,12 +667,12 @@ const ArticlesDashboard = () => {
     // if (!query) return;
     const getArticles = async () => {
       const res = await axios.get("http://localhost:5000/search", {
-      params: { q: query, country, nProvider, minScore: scoreRange[0], maxScore: scoreRange[1] }
+      params: { q: query, country, nProvider, minScore: scoreRange[0], maxScore: scoreRange[1], sort}
       });
       setArticles(res.data);
     };
     getArticles();
-  }, [query, filterVersion]);
+  }, [query, filterVersion, sort]);
   // useEffect(() => {
   //   const getArticles = async () => {
   //     const res = await axios.get("http://localhost:5000/articles");
@@ -547,13 +709,26 @@ const ArticlesDashboard = () => {
         <main className="dashboard__main">
           <div className="dashboard__content">
             <div className="page-header">
-              <div className="page-header__title-row">
-                <ShieldAlert size={22} color="#3b82f6" />
-                <h1 className="page-header__title">ElectionGuard</h1>
+              <div className="page-header__left">
+                <div className="page-header__title-row">
+                  <ShieldAlert size={22} color="#3b82f6" />
+                  <h1 className="page-header__title">ElectionGuard</h1>
+                </div>
+                <p className="page-header__subtitle">
+                  bias scores from 0 (critical) to 100 (neutral)
+                </p>
               </div>
-              <p className="page-header__subtitle">
-                bias scores from 0 (critical) to 100 (neutral)
-              </p>
+
+              <select
+                className="sort-select"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+              >
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+                <option value="highest_score">Highest Score</option>
+                <option value="lowest_score">Lowest Score</option>
+              </select>
             </div>
 
             {/* <div className="article-list">
