@@ -45,14 +45,28 @@ const scoreLabel = (score) => {
 const useArticles = () => {
   const [inputValue, setInputValue] = useState('');
   const [query, setQuery] = useState("");
-  const [country, setCountry] = useState("all");
+  const [country, setCountry] = useState([]);
   const [scoreRange, setScoreRange] = useState([0, 100]);
+  const [nProvider, setNProvider] = useState([]);
   const [filterVersion, setFilterVersion] = useState(0);
 
   const applyFilter = () => setFilterVersion(v => v + 1);
 
   //TODO: Fix countries as needed
-  const countries = ["all"];
+  const [countries, setCountries] = useState(["all"]);
+  const [nProviders, setNProviders] = useState(["all"]);
+
+  useEffect(() => {
+    const getFilterOptions = async () => {
+      const [countriesRes, providersRes] = await Promise.all([
+        axios.get("http://localhost:5000/filters/countries"),
+        axios.get("http://localhost:5000/filters/providers"),
+      ]);
+      setCountries(["all", ...countriesRes.data]);
+      setNProviders(["all", ...providersRes.data]);
+    };
+    getFilterOptions();
+  }, []);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') setQuery(inputValue);
@@ -62,9 +76,9 @@ const useArticles = () => {
   return {
     inputValue, setInputValue, handleKeyDown, query, setQuery,
     country, setCountry,
-    countries,
+    countries, nProviders,
     scoreRange, setScoreRange,filterVersion,
-    applyFilter,
+    applyFilter, nProvider, setNProvider
   };
 };
 
@@ -313,9 +327,48 @@ const NavBar = ({ onBack, inputValue, setInputValue, handleKeyDown }) => (
 //     </div>
 //   </aside>
 // );
+const MultiCheckboxList = ({ options, selected, onChange }) => {
+  const toggle = (value) => {
+    const next = selected.includes(value)
+      ? selected.filter((v) => v !== value)
+      : [...selected, value];
+    onChange(next);
+  };
+
+  const allSelected = selected.length === 0;
+
+  return (
+    <div className="sidebar__checkbox-list">
+      <label className="sidebar__checkbox-item">
+        <input
+          type="checkbox"
+          checked={allSelected}
+          onChange={() => onChange([])}
+        />
+        <span>All</span>
+      </label>
+      {options
+        .filter((o) => o !== "all")
+        .map((o) => (
+          <label key={o} className="sidebar__checkbox-item">
+            <input
+              type="checkbox"
+              checked={selected.includes(o)}
+              onChange={() => toggle(o)}
+            />
+            <span>{o}</span>
+          </label>
+        ))}
+    </div>
+  );
+};
+
 const FilterSidebar = ({
   country,
   setCountry,
+  nProvider,
+  setNProvider,
+  nProviders,
   countries,
   scoreRange,
   setScoreRange,
@@ -325,17 +378,19 @@ const FilterSidebar = ({
     <p className="sidebar__heading">Filters</p>
     <div className="sidebar__group">
       <label className="sidebar__label">Country</label>
-      <select
-        className="sidebar__select"
-        value={country}
-        onChange={(e) => setCountry(e.target.value)}
-      >
-        {countries.map((c) => (
-          <option key={c} value={c}>
-            {c === "all" ? "All Countries" : c}
-          </option>
-        ))}
-      </select>
+      <MultiCheckboxList
+        options={countries}
+        selected={country}
+        onChange={setCountry}
+      />
+    </div>
+    <div className="sidebar__group">
+      <label className="sidebar__label">News Provider</label>
+      <MultiCheckboxList
+        options={nProviders}
+        selected={nProvider}
+        onChange={setNProvider}
+      />
     </div>
     <div>
       <label className="sidebar__label">Bias Score</label>
@@ -426,7 +481,7 @@ const ArticlesDashboard = () => {
   const {
     inputValue, setInputValue, handleKeyDown, query, setQuery,
     country, setCountry,
-    countries,
+    countries, nProvider, setNProvider, nProviders,
     scoreRange, setScoreRange,filterVersion, applyFilter,
   } = useArticles();
   // const {
@@ -450,7 +505,7 @@ const ArticlesDashboard = () => {
     // if (!query) return;
     const getArticles = async () => {
       const res = await axios.get("http://localhost:5000/search", {
-      params: { q: query, country, minScore: scoreRange[0], maxScore: scoreRange[1] }
+      params: { q: query, country, nProvider, minScore: scoreRange[0], maxScore: scoreRange[1] }
       });
       setArticles(res.data);
     };
@@ -481,6 +536,9 @@ const ArticlesDashboard = () => {
             country={country}
             setCountry={setCountry}
             countries={countries}
+            nProvider={nProvider}
+            setNProvider={setNProvider}
+            nProviders={nProviders}
             scoreRange={scoreRange}
             setScoreRange={setScoreRange}
             onApplyFilter={applyFilter}

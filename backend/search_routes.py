@@ -14,6 +14,7 @@ def fetch_search_results():
     # return "Something went wrong", 500
     query_text = request.args.get('q', '')
     country_text = request.args.get('country', '')
+    news_provider_text = request.args.get('nProvider','')
     min_score = int(request.args.get('minScore', '0'))
     max_score = int(request.args.get('maxScore', '100'))
     

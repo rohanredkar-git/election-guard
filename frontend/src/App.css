@@ -224,6 +224,31 @@
   background-color: #00d4d4;
 }
 
+.sidebar__select--multi {
+     height: 120px; /* shows ~4–5 options at once */
+   }
+
+.sidebar__checkbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.sidebar__checkbox-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  color: #f1f5f9;
+}
+
+.sidebar__checkbox-item input[type="checkbox"] {
+  cursor: pointer;
+}
+
 /* ─── ArticleCard ──────────────────────────────────────────────────────────── */
 
 .article-card {
