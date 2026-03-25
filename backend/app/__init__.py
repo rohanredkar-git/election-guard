@@ -2,6 +2,7 @@ from flask import Flask
 from config import Config
 from article_routes import article_bp
 from search_routes import search_bp
+from outlet_routes import outlets_bp
 from app.db import db
 from app.models import NewsOutlet, Article, ModelOutput
 from app.celery_app import make_celery
@@ -15,6 +16,7 @@ def create_app():
     CORS(app)#TODO: config CORS properly in prod
     app.register_blueprint(article_bp)
     app.register_blueprint(search_bp)
+    app.register_blueprint(outlets_bp)
     app.config.from_object(Config)
     db.init_app(app)
     make_celery(app)

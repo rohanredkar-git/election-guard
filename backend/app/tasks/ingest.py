@@ -29,15 +29,20 @@ def scrape_article(url):
                 "type": "json",
                 "schema": {
                     "type": "object",
-                    "required": [],
-                    "properties": {"article_content": {"type": "string"}},
+                    "required": ["article_content", "election_adjacent"],
+                    "properties": {
+                        "article_content": {"type": "string"},
+                        "election_adjacent": {"type": "boolean"},
+                    },
                 },
-                "prompt": "Extract only the article",
+                "prompt": """Determine whether the following article is about elections or topics commonly central to election campaigns and political debate, such as immigration, government spending, taxation, cost of living, healthcare, crime, national security, housing, and social policy. Only mark as election-adjacent if the article is explicitly framed in a political or electoral context, not merely touching on these topics incidentally. Extract the article content only into article_content.""",
             }
         ],
     )
+    if data.json["election_adjacent"] == False:
+        logging.info(f"Article at URL: {url} is not election-adjacent, skipping.")
+        raise Exception("Article is not election-adjacent")
     return data.json["article_content"]
-    
 
 
 def clean_content(content):
@@ -49,67 +54,113 @@ def hash_title_and_content(title, content):
     combined = title + content
     return hashlib.sha256(combined.encode()).hexdigest()
 
+
 @shared_task
 def ingest_data():
-    try:
-        response = requests.get(f"https://gnews.io/api/v4/search?q=election%20AND%20government&apikey={GNEWS_API_KEY}&lang=en&max=10")
-        data = response.json()
-        if "error" in data.keys():
-            raise(Exception(data["error"]))
-    except Exception as e:
-        logging.error(f"Error occurred while fetching articles from GNews API: {e}")
-        return
-    logging.info(f"Fetched {len(data.get('articles', []))} articles from GNews API.")
-    for article in data["articles"]:
-        
-        url = article["url"]
-        title = article["title"]
-        api_content = article["content"]
-        logging.info(f"Processing article title:{title} url:{url}")
-        cleaned_content = " ".join(
-            clean_content(api_content).lower().split()[:200]
-        )  # use first 200 chars of content, lowercase, and normalize whitespace for hashing
-        cleaned_title = " ".join(
-            title.lower().split()
-        )  # lowercase and normalize whitespace for hashing
-        source_id = article["source"]["id"]
-        article_hash = hash_title_and_content(cleaned_title, cleaned_content)
-        logging.info("Generated hash for article: %s", article_hash)
-        existing = Article.query.filter(
-            or_(Article.hash == article_hash, Article.title == title)
-        ).first()
-        if existing:
-            logging.info("Article already exists, skipping.")
-            logging.info(f"title:{title} url:{url}")
-            continue
-        try:
-            scraped_content = scrape_article(url)
-        except Exception as e:
-            logging.error(f"Error occurred while scraping article: {e}")
-            continue
-        logging.info(f"Successfully scraped article URL: {url}")
-        source_name = article["source"]["name"]
-        source_country = article["source"].get("country", "unknown")
-        outlet = NewsOutlet.query.get(source_id)
-        if not outlet:
-            outlet = NewsOutlet(id=source_id, name=source_name, country=source_country)
-            db.session.add(outlet)
-            db.session.commit()
-            logging.info(
-                f"Added new news outlet to database: {source_name} ({source_id})"
+    target_new_articles = 10
+    added_count = 0
+    page = 1
+    max_pages = 10  # upper imit to prevent infinite loop in case of issues with API or lack of articles
+
+    while added_count < target_new_articles:
+        if page > max_pages:
+            logging.warning(
+                f"Reached maximum page limit of {max_pages} with only {added_count} new articles added. Stopping ingestion."
             )
-        new_article = Article(
-            title=title,
-            content=scraped_content,
-            url=url,
-            hash=article_hash,
-            news_outlet=source_id,
-            status="scraped",
-        )
-        db.session.add(new_article)
-        db.session.commit()
-        logging.info(f"Added new article to database: {title}")
-        article_id = new_article.id
-        # add job to NLP queue to process article
-        run_nlp.apply_async(args=[article_id], queue="nlp")
-        logging.info(f"Added NLP processing job for article ID: {article_id}")
+            break
+        try:
+            response = requests.get(
+                f"https://gnews.io/api/v4/search",
+                params={
+                    "q": "election OR voting OR campaign OR referendum OR immigration OR asylum OR government OR budget OR taxation OR inflation OR housing OR healthcare OR medicare OR crime OR policing OR defence OR military",
+                    "apikey": GNEWS_API_KEY,
+                    "lang": "en",
+                    "max": 10,
+                    "page": page,
+                },
+            )
+            data = response.json()
+            if "error" in data.keys():
+                raise Exception(data["error"])
+        except Exception as e:
+            logging.error(f"Error occurred while fetching articles from GNews API: {e}")
+            return
+
+        articles = data.get("articles", [])
+        if not articles:
+            logging.info(
+                f"No more articles returned by GNews on page {page}. "
+                f"Stopping with {added_count} new articles added."
+            )
+            break
+
+        logging.info(f"Fetched {len(articles)} articles from GNews API on page {page}.")
+
+        for article in articles:
+            if added_count >= target_new_articles:
+                break
+
+            url = article["url"]
+            title = article["title"]
+            api_content = article["content"]
+            logging.info(f"Processing article title:{title} url:{url}")
+            cleaned_content = " ".join(
+                clean_content(api_content).lower().split()[:200]
+            )  # use first 200 chars of content, lowercase, and normalize whitespace for hashing
+            cleaned_title = " ".join(
+                title.lower().split()
+            )  # lowercase and normalize whitespace for hashing
+            source_id = article["source"]["id"]
+            article_hash = hash_title_and_content(cleaned_title, cleaned_content)
+            logging.info("Generated hash for article: %s", article_hash)
+            existing = Article.query.filter(
+                or_(Article.hash == article_hash, Article.title == title)
+            ).first()
+            if existing:
+                logging.info("Article already exists, skipping.")
+                logging.info(f"title:{title} url:{url}")
+                continue
+            try:
+                scraped_content = scrape_article(url)
+            except Exception as e:
+                logging.error(f"Error occurred while scraping article: {e}")
+                continue
+            logging.info(f"Successfully scraped article URL: {url}")
+            source_name = article["source"]["name"]
+            source_country = article["source"].get("country", "unknown")
+            outlet = NewsOutlet.query.get(source_id)
+            if not outlet:
+                outlet = NewsOutlet(
+                    id=source_id, name=source_name, country=source_country
+                )
+                db.session.add(outlet)
+                db.session.commit()
+                logging.info(
+                    f"Added new news outlet to database: {source_name} ({source_id})"
+                )
+            new_article = Article(
+                title=title,
+                content=scraped_content,
+                url=url,
+                hash=article_hash,
+                news_outlet=source_id,
+                status="scraped",
+            )
+            db.session.add(new_article)
+            db.session.commit()
+            added_count += 1
+            logging.info(
+                f"Added new article to database: {title} "
+                f"({added_count}/{target_new_articles})"
+            )
+            article_id = new_article.id
+            # add job to NLP queue to process article
+            run_nlp.apply_async(args=[article_id], queue="nlp")
+            logging.info(f"Added NLP processing job for article ID: {article_id}")
+
+        page += 1
+
+    logging.info(
+        f"Ingestion completed. Added {added_count} new articles "
+        f"(target was {target_new_articles})."
+    )
