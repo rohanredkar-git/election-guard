@@ -83,5 +83,5 @@ celery -A celery_worker.celery_app beat --loglevel=info
 
 ```bash
 cd backend
-celery -A celery_worker.celery_app call tasks.ingest.ingest_data
+celery -A celery_worker.celery_app call app.tasks.ingest.ingest_data
 ```
