@@ -9,24 +9,22 @@ import "./App.css";
 
 const scoreColor = (score) => {
   const stops = [
-    { pos: 0,   r: 0xef, g: 0x44, b: 0x44 }, // #ef4444 red
-    { pos: 33,  r: 0xf9, g: 0x73, b: 0x16 }, // #f97316 orange
-    { pos: 66,  r: 0xea, g: 0xb3, b: 0x08 }, // #eab308 yellow
-    { pos: 100, r: 0x22, g: 0xc5, b: 0x5e }, // #22c55e green
+    { pos: 0, r: 0x22, g: 0xc5, b: 0x5e }, // #22c55e green
+    { pos: 33,  r: 0xea, g: 0xb3, b: 0x08 }, // #eab308 yellow
+    { pos: 66,  r: 0xf9, g: 0x73, b: 0x16 }, // #f97316 orange
+    { pos: 100,   r: 0xef, g: 0x44, b: 0x44 }, // #ef4444 red
   ];
-
-  const clamped = Math.min(100, Math.max(0, score));
 
   let lo = stops[0], hi = stops[1];
   for (let i = 0; i < stops.length - 1; i++) {
-    if (clamped <= stops[i + 1].pos) {
+    if (score <= stops[i + 1].pos) {
       lo = stops[i];
       hi = stops[i + 1];
       break;
     }
   }
 
-  const t = (clamped - lo.pos) / (hi.pos - lo.pos);
+  const t = (score - lo.pos) / (hi.pos - lo.pos);
   const r = Math.round(lo.r + t * (hi.r - lo.r));
   const g = Math.round(lo.g + t * (hi.g - lo.g));
   const b = Math.round(lo.b + t * (hi.b - lo.b));
@@ -34,9 +32,9 @@ const scoreColor = (score) => {
 };
 
 const scoreLabel = (score) => {
-  if (score >= 80) return "LOW";
-  if (score >= 60) return "MEDIUM";
-  if (score >= 40) return "HIGH";
+  if (score <= 20) return "LOW";
+  if (score <= 40) return "MEDIUM";
+  if (score <= 60) return "HIGH";
   return "CRITICAL";
 };
 
@@ -481,10 +479,10 @@ const ScoreBreakdown = ({ outputs }) => {
       <div className="breakdown__bar-track">
         <div
           className="breakdown__bar-fill"
-          style={{ width: `${value}%`, background: scoreColor(value) }}
+          style={{ width: `${value}%`, background: 'white' }}
         />
       </div>
-      <span className="breakdown__row-value" style={{ color: scoreColor(value) }}>
+      <span className="breakdown__row-value" style={{ color: 'white' }}>
         {value}
       </span>
     </div>
@@ -511,8 +509,8 @@ const ScoreBreakdown = ({ outputs }) => {
   const ScoreRow = ({ label, value }) => (
     <div className="breakdown__kv-row">
       <span className="breakdown__kv-label">{label}</span>
-      <span className="breakdown__kv-value" style={{ color: scoreColor(parseFloat(value) * 100) }}>
-        {typeof value === "number" ? `${(value * 100).toFixed(0)}%` : value}
+      <span className="breakdown__kv-value" style={{ color: 'white' }}>
+        {typeof value === "number" ? `${(value).toFixed(0)}%` : value}
       </span>
     </div>
   );
@@ -715,7 +713,7 @@ const ArticlesDashboard = () => {
                   <h1 className="page-header__title">ElectionGuard</h1>
                 </div>
                 <p className="page-header__subtitle">
-                  bias scores from 0 (critical) to 100 (neutral)
+                  bias scores from 0 (low) to 100 (critical)
                 </p>
               </div>
 
