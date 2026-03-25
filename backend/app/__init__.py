@@ -6,6 +6,7 @@ from app.db import db
 from app.models import NewsOutlet, Article, ModelOutput
 from app.celery_app import make_celery
 from sqlalchemy import create_engine
+# from sqlalchemy.pool import NullPool
 from sqlalchemy_utils import create_database, database_exists
 from flask_cors import CORS
 
@@ -16,6 +17,7 @@ def create_app():
     app.register_blueprint(article_bp)
     app.register_blueprint(search_bp)
     app.config.from_object(Config)
+    # app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"poolclass": NullPool}
     db.init_app(app)
     make_celery(app)
     # create all tables on db if they don't exist
