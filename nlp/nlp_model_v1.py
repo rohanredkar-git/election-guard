@@ -136,7 +136,6 @@ if os.path.exists(input_file):
     for idx, article in enumerate(articles, 1):
         title = article.get('title', 'No Title')
         content = article.get('content', '')
-        
         result = get_merged_analysis(title, content)
         #result = get_full_analysis(title, content)
         batch_results.append(result)
