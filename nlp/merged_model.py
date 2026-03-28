@@ -23,8 +23,8 @@ def get_merged_analysis(title: str, content: str) -> dict:
     score_a = parse_score(result_a["score"])
     score_b = parse_score(result_b["score"])
 
-    # 在项目里，建议先给 model A 更高权重
-    # 因为 A 有上下文理解，B 更像可解释性辅助模型
+    # 在项目里，建议先给 model 1更高权重
+    # 因为 1有上下文理解，2 更像可解释性辅助模型
     final_score = round((0.7 * score_a) + (0.3 * score_b), 2)
 
     merged_signals = list(set(
