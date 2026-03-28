@@ -125,7 +125,7 @@ def get_full_analysis(title, content):
 # Batch Process Execution
 input_file = 'politics_23_dataset.json'
 output_file = 'audit_report_detailed.json'
-
+from merged_model import get_merged_analysis
 if os.path.exists(input_file):
     with open(input_file, 'r', encoding='utf-8') as f:
         articles = json.load(f)
@@ -137,7 +137,8 @@ if os.path.exists(input_file):
         title = article.get('title', 'No Title')
         content = article.get('content', '')
         
-        result = get_full_analysis(title, content)
+        result = get_merged_analysis(title, content)
+        #result = get_full_analysis(title, content)
         batch_results.append(result)
 
         # print all score of each model
