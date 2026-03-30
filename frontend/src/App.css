@@ -325,6 +325,18 @@
   overflow: hidden;
 }
 
+.article-card__provider {
+  margin-top: 15px;
+  margin-bottom: 0;
+  font-size: 0.88rem;
+  color: #c8cdd4;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .article-card__tags {
   margin-top: 12px;
   display: flex;

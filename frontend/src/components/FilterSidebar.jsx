@@ -6,19 +6,23 @@ const FilterSidebar = ({
   nProvider, setNProvider,
   nProviders, countries,
   scoreRange, setScoreRange,
-  onApplyFilter,
+  onApplyFilter, COUNTRY_NAMES
 }) => (
   <aside className="sidebar">
     <p className="sidebar__heading">Filters</p>
 
     <div className="sidebar__group">
       <label className="sidebar__label">Country</label>
-      <MultiCheckboxList options={countries} selected={country} onChange={setCountry} />
+      <MultiCheckboxList options={countries
+      .filter((c) => c !== "all")
+      .map((c) => ({ value: c, label: COUNTRY_NAMES[c] ?? c }))} selected={country} onChange={setCountry} />
     </div>
 
     <div className="sidebar__group">
       <label className="sidebar__label">News Provider</label>
-      <MultiCheckboxList options={nProviders} selected={nProvider} onChange={setNProvider} />
+      <MultiCheckboxList options={nProviders
+      .filter((c) => c !== "all")
+      .map((c) => ({ value: c, label: c }))} selected={nProvider} onChange={setNProvider} />
     </div>
 
     <div>

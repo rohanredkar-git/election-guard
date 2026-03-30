@@ -19,7 +19,7 @@ const ArticlesDashboard = () => {
     countries, nProvider, setNProvider, nProviders,
     scoreRange, setScoreRange,
     filterVersion, applyFilter,
-    sort, setSort,
+    sort, setSort, COUNTRY_NAMES
   } = useArticles();
 
   useEffect(() => {
@@ -56,6 +56,7 @@ const ArticlesDashboard = () => {
             scoreRange={scoreRange}
             setScoreRange={setScoreRange}
             onApplyFilter={applyFilter}
+            COUNTRY_NAMES={COUNTRY_NAMES}
           />
 
           <main className="dashboard__main">

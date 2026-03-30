@@ -24,7 +24,7 @@ def fetch_search_results():
     sort = request.args.get('sort', 'newest')
 
     stmt = (
-        select(Article, ModelOutput)
+        select(Article, ModelOutput, NewsOutlet)
         .join(ModelOutput, Article.id == ModelOutput.article)
         .join(NewsOutlet, Article.news_outlet == NewsOutlet.id)
         .where(
@@ -64,5 +64,6 @@ def fetch_search_results():
         "title":   a[0].title,
         "content": a[0].content,
         "url":     a[0].url,
-        "score":   a[1].outputs
+        "score":   a[1].outputs,
+        "nProvider": a[2].name
     } for a in articles]), 200

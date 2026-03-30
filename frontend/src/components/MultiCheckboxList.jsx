@@ -20,18 +20,16 @@ const MultiCheckboxList = ({ options, selected, onChange }) => {
         />
         <span>All</span>
       </label>
-      {options
-        .filter((o) => o !== "all")
-        .map((o) => (
-          <label key={o} className="sidebar__checkbox-item">
-            <input
-              type="checkbox"
-              checked={selected.includes(o)}
-              onChange={() => toggle(o)}
-            />
-            <span>{o}</span>
-          </label>
-        ))}
+      {options.map((o) => (
+        <label key={o.value} className="sidebar__checkbox-item">
+          <input
+            type="checkbox"
+            checked={selected.includes(o.value)}
+            onChange={() => toggle(o.value)}
+          />
+          <span>{o.label}</span>
+        </label>
+      ))}
     </div>
   );
 };

@@ -14,6 +14,16 @@ const useArticles = () => {
   const [countries, setCountries] = useState(["all"]);
   const [nProviders, setNProviders] = useState(["all"]);
 
+  const COUNTRY_NAMES = {
+  gb: "United Kingdom",
+  in: "India",
+  fr: "France",
+  de: "Germany",
+  us: "United States",
+  au: "Australia",
+  ca: "Canada",
+  };
+
   useEffect(() => {
     const getFilterOptions = async () => {
       const outletRes = await axios.get("http://localhost:5000/outlets");
@@ -42,7 +52,7 @@ const useArticles = () => {
     scoreRange, setScoreRange,
     filterVersion, applyFilter,
     nProvider, setNProvider,
-    sort, setSort,
+    sort, setSort, COUNTRY_NAMES
   };
 };
 
