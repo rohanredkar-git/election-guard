@@ -57,7 +57,7 @@ const ScoreBreakdown = ({ outputs }) => {
       </Section>
 
       {evidence?.emotions && Object.keys(evidence.emotions).length > 0 && (
-        <Section title="[1] Emotional Model (EIN Path)">
+        <Section title="[1] Emotional Model">
           {Object.entries(evidence.emotions).map(([emotion, val]) => (
             <ScoreRow key={emotion} label={emotion} value={val} />
           ))}
@@ -65,7 +65,7 @@ const ScoreBreakdown = ({ outputs }) => {
       )}
 
       {evidence?.topics && Object.keys(evidence.topics).length > 0 && (
-        <Section title="[2] Topic Model (Intent Check)">
+        <Section title="[2] Topic Model">
           {Object.entries(evidence.topics).map(([topic, val]) => (
             <ScoreRow key={topic} label={topic} value={val} />
           ))}
@@ -73,7 +73,7 @@ const ScoreBreakdown = ({ outputs }) => {
       )}
 
       {evidence?.entities && Object.keys(evidence.entities).length > 0 && (
-        <Section title="[3] Entity Model (Source Density)">
+        <Section title="[3] Entity Model">
           {Object.entries(evidence.entities).map(([type, items]) =>
             items && items.length > 0 ? (
               <div key={type} className="breakdown__entity-row">
@@ -86,9 +86,9 @@ const ScoreBreakdown = ({ outputs }) => {
       )}
 
       {evidence?.linguistic && Object.keys(evidence.linguistic).length > 0 && (
-        <Section title="[4] Linguistic Markers (Problematic Keywords)">
+        <Section title="[4] Linguistic Markers">
           {Object.entries(evidence.linguistic).map(([category, words]) => (
-            <div key={category} className="breakdown__entity-row">
+            <div key={category} className="breakdown__entity-row-linguistic">
               <span className="breakdown__entity-type">{category}</span>
               <TagList items={words} />
             </div>

@@ -148,7 +148,7 @@ def get_full_analysis(title, content):
     linguistic_result = analyze_linguistic_markers(clean_content)
     high_risk_sentences = linguistic_result["sentence_results"]
     vulnerability_words = linguistic_result["vulnerability_words"]
-
+    print(high_risk_sentences)
     num_problems = len(vulnerability_words)
     style_score = min(100, num_problems * 15)
 

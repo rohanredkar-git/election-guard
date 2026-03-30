@@ -594,6 +594,13 @@
   gap: 10px;
   padding: 4px 0;
 }
+
+.breakdown__entity-row-linguistic {
+  display: flex;
+  align-items: flex-start;
+  gap: 90px;
+  padding: 4px 0;
+}
  
 .breakdown__entity-type {
   font-size: 0.72rem;

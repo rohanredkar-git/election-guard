@@ -11,7 +11,7 @@ warnings.filterwarnings("ignore")
 
 logging.info("Loading NLP models...")
 _sentiment_mod = pipeline(
-    "sentiment-analysis", model="cardiffnlp/twitter-roberta-base-sentiment"
+    "sentiment-analysis", model="ProsusAI/finbert"
 )
 _topic_mod = pipeline("zero-shot-classification", model="facebook/bart-large-mnli")
 _nlp = spacy.load("en_core_web_sm")
@@ -69,7 +69,64 @@ def _analyze_linguistic_markers(text):
         matched = [w for w in words if w in text_lower]
         if matched:
             found[category] = matched
-    return found
+    markers = _LINGUISTIC_MARKERS
+
+    sentences = re.split(r'(?<=[.!?])\s+', text)
+    sentence_results = []
+    all_terms = []
+
+    for sentence in sentences:
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+
+        sentence_lower = sentence.lower()
+        found_terms = []
+
+        for category, words in markers.items():
+            for word in words:
+                if word in sentence_lower:
+                    found_terms.append({
+                        "term": word,
+                        "category": category
+                    })
+
+        if found_terms:
+            risk_score = len(found_terms) * 20
+            if risk_score > 100:
+                risk_score = 100
+
+            if risk_score > 70:
+                risk_level = "High"
+            elif risk_score > 40:
+                risk_level = "Medium"
+            else:
+                risk_level = "Low"
+
+            sentence_results.append({
+                "sentence": sentence,
+                "risk_score": risk_score,
+                "risk_level": risk_level,
+                "problematic_terms": found_terms
+            })
+
+            for item in found_terms:
+                all_terms.append(item)
+
+    dedup_terms = []
+    seen = set()
+    for item in all_terms:
+        key = (item["term"], item["category"])
+        if key not in seen:
+            seen.add(key)
+            dedup_terms.append(item)
+
+    sentence_results.sort(key=lambda x: x["risk_score"], reverse=True)
+
+    return {
+        "sentence_results": sentence_results[:3],
+        "vulnerability_words": found
+    }
 
 
 def _analyze(title, content):
@@ -129,10 +186,21 @@ def _analyze(title, content):
 
     # Linguistic style
     problematic_lexicon = _analyze_linguistic_markers(clean_content)
-    num_problems = sum(len(v) for v in problematic_lexicon.values())
+    high_risk_sentences = problematic_lexicon["sentence_results"]
+    vulnerability_words = problematic_lexicon["vulnerability_words"]
+    num_problems = sum(len(v) for v in vulnerability_words.values())
     style_score = min(100, num_problems * 15)
     if "?" in title or ";" in title:
         style_score += 20
+    if style_score > 100:
+        style_score = 100
+    # num_problems = len(vulnerability_words)
+    # style_score = min(100, num_problems * 15)
+
+    # if "?" in title or ";" in title:
+    #     style_score += 20
+    #     if style_score > 100:
+    #         style_score = 100
 
     # Final weighted score
     total_vulnerability = (
@@ -159,7 +227,10 @@ def _analyze(title, content):
             "emotions": emo_evidence,
             "topics": topic_evidence,
             "entities": entity_evidence,
-            "linguistic": problematic_lexicon,
+            "linguistic": vulnerability_words,
+        },
+        "linguistic": {
+            "high_risk_sentences": high_risk_sentences
         },
         "signals": list(set(detected_features)),
         "cleaned_preview": clean_content[:150] + "...",
