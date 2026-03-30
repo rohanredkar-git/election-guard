@@ -34,3 +34,6 @@ celerybeat-schedule.db
 celerybeat-schedule-shm
 celerybeat-schedule-wal
 celerybeat.pid
+__pycache__/
+*.pyc
+nlp/audit_report_detailed.json

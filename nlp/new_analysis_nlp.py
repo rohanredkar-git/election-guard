@@ -4,7 +4,7 @@ from pathlib import Path
 
 import nltk
 import pandas as pd
-from nltk.tokenize import word_tokenize
+from nltk.tokenize import word_tokenize, sent_tokenize
 from nltk.corpus import stopwords
 from nltk.stem import WordNetLemmatizer
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
@@ -144,7 +144,131 @@ def preprocess_text(text: str) -> list[str]:
         if t not in stop_words and len(t) > 2
     ]
     return tokens
+def split_into_sentences(text):
+    if not text or not text.strip():
+        return []
 
+    sentences = sent_tokenize(text)
+    cleaned_sentences = []
+
+    for sentence in sentences:
+        sentence = sentence.strip()
+        if sentence:
+            cleaned_sentences.append(sentence)
+
+    return cleaned_sentences
+
+
+def extract_problematic_terms_from_sentence(sentence, lexicon):
+    sent_lower = sentence.lower()
+    sent_tokens = preprocess_text(sentence)
+
+    found_terms = []
+
+    for category, words in lexicon.items():
+        for word in words:
+            matched = False
+
+            if " " in word:
+                if word in sent_lower:
+                    matched = True
+            else:
+                if word in sent_tokens:
+                    matched = True
+
+            if matched:
+                found_terms.append({
+                    "term": word,
+                    "category": category
+                })
+
+    unique_terms = []
+    seen = set()
+
+    for item in found_terms:
+        key = (item["term"], item["category"])
+        if key not in seen:
+            seen.add(key)
+            unique_terms.append(item)
+
+    return unique_terms
+
+
+def score_sentence_risk(sentence):
+    sentence_tokens = preprocess_text(sentence)
+    total_tokens = len(sentence_tokens)
+
+    if total_tokens == 0:
+        return {
+            "sentence": sentence,
+            "risk_score": 0.0,
+            "risk_level": "Low",
+            "red_flag_hits": 0,
+            "credibility_hits": 0,
+            "problematic_terms": [],
+            "red_flag_breakdown": {},
+            "credibility_breakdown": {},
+            "vader": {
+                "compound": 0.0,
+                "negative": 0.0
+            }
+        }
+
+    red_flag_result, red_flag_hits = _match_lexicon(sentence, sentence_tokens, red_flag_lexicon)
+    credibility_result, credibility_hits = _match_lexicon(sentence, sentence_tokens, credibility_lexicon)
+    vader_raw = get_vader_scores(sentence)
+
+    problematic_terms = extract_problematic_terms_from_sentence(sentence, red_flag_lexicon)
+
+    risk_score = (
+        red_flag_hits * 18
+        + max(0.0, vader_raw["neg"] * 40)
+        + max(0.0, abs(min(vader_raw["compound"], 0)) * 20)
+        - credibility_hits * 8
+    )
+
+    if risk_score < 0:
+        risk_score = 0.0
+    if risk_score > 100:
+        risk_score = 100.0
+
+    risk_score = round(risk_score, 2)
+
+    if risk_score > 70:
+        risk_level = "High"
+    elif risk_score > 40:
+        risk_level = "Medium"
+    else:
+        risk_level = "Low"
+
+    return {
+        "sentence": sentence,
+        "risk_score": risk_score,
+        "risk_level": risk_level,
+        "red_flag_hits": red_flag_hits,
+        "credibility_hits": credibility_hits,
+        "problematic_terms": problematic_terms,
+        "red_flag_breakdown": red_flag_result,
+        "credibility_breakdown": credibility_result,
+        "vader": {
+            "compound": vader_raw["compound"],
+            "negative": vader_raw["neg"]
+        }
+    }
+
+
+def get_high_risk_sentences(text, top_k=3, min_score=20.0):
+    sentences = split_into_sentences(text)
+    scored_sentences = []
+
+    for sentence in sentences:
+        result = score_sentence_risk(sentence)
+        if result["risk_score"] >= min_score:
+            scored_sentences.append(result)
+
+    scored_sentences.sort(key=lambda x: x["risk_score"], reverse=True)
+
+    return scored_sentences[:top_k]
 
 def get_vader_scores(text: str) -> dict:
     scores = vader_analyzer.polarity_scores(text)
@@ -238,6 +362,21 @@ def score_to_risk(score: float) -> str:
 def run_model_b(title: str, content: str) -> dict:
     text = f"{title}. {content}".strip()
     tokens = preprocess_text(text)
+    high_risk_sentences = get_high_risk_sentences(text, top_k=3, min_score=20.0)
+
+    vulnerability_words = []
+    for item in high_risk_sentences:
+        for term_info in item["problematic_terms"]:
+            vulnerability_words.append(term_info)
+
+    dedup_vulnerability_words = []
+    seen_terms = set()
+
+    for item in vulnerability_words:
+        key = (item["term"], item["category"])
+        if key not in seen_terms:
+            seen_terms.add(key)
+            dedup_vulnerability_words.append(item)
     total_tokens = len(tokens)
 
     if total_tokens == 0:
@@ -309,7 +448,7 @@ def run_model_b(title: str, content: str) -> dict:
             "vader_negative": round(vader_raw["neg"] * 100, 2),
             "vader_compound_abs": round(abs(vader_raw["compound"]) * 100, 2),
         },
-        "evidence": {
+            "evidence": {
             "red_flag": red_flag_result,
             "credibility": credibility_result,
             "emotion_scores": emotion_result,
@@ -318,8 +457,10 @@ def run_model_b(title: str, content: str) -> dict:
                 "positive": vader_raw["pos"],
                 "negative": vader_raw["neg"],
                 "neutral": vader_raw["neu"],
-                "subjectivity": vader_raw["subjectivity"],
+                "subjectivity": vader_raw["subjectivity"]
             },
+            "high_risk_sentences": high_risk_sentences,
+            "vulnerability_words": dedup_vulnerability_words
         },
         "signals": signals,
         "verdict": verdict,
