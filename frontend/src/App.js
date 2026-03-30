@@ -24,6 +24,7 @@ const ArticlesDashboard = () => {
 
   useEffect(() => {
     const getArticles = async () => {
+      console.log(country)
       const res = await axios.get("http://localhost:5000/search", {
         params: { q: query, country, nProvider, minScore: scoreRange[0], maxScore: scoreRange[1], sort },
       });

@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from app.models import Article,ModelOutput
+from app.models import Article,ModelOutput,NewsOutlet
 from sqlalchemy import select
 from app.db import db
 
@@ -15,8 +15,8 @@ def fetch_search_results():
     query_text = request.args.get('q', '')
     # country_text = request.args.get('country', '')
     # news_provider_text = request.args.get('nProvider','')
-    countries         = request.args.getlist('country')   # e.g. ?country=US&country=UK
-    news_providers    = request.args.getlist('nProvider')
+    countries         = request.args.getlist('country[]')   # e.g. ?country=US&country=UK
+    news_providers    = request.args.getlist('nProvider[]')
     print(countries)
     print(news_providers)
     min_score = int(request.args.get('minScore', '0'))
@@ -26,6 +26,7 @@ def fetch_search_results():
     stmt = (
         select(Article, ModelOutput)
         .join(ModelOutput, Article.id == ModelOutput.article)
+        .join(NewsOutlet, Article.news_outlet == NewsOutlet.id)
         .where(
             (ModelOutput.outputs["score"].as_float() >= min_score) &
             (ModelOutput.outputs["score"].as_float() <= max_score) &
@@ -38,12 +39,12 @@ def fetch_search_results():
 
     if countries and countries != ['all'] and countries != ['']:
         stmt = stmt.where(
-            Article.news_outlet["country"].as_string().in_(countries)
+            NewsOutlet.country.in_(countries)
         )
 
     if news_providers and news_providers != ['all'] and news_providers != ['']:
         stmt = stmt.where(
-            Article.news_outlet["name"].as_string().in_(news_providers)
+            NewsOutlet.name.in_(news_providers)
         )
 
     if sort == "oldest":
