@@ -25,7 +25,7 @@ pipe = TextClassificationPipeline(
     tokenizer=tokenizer,
     return_all_scores=True,
     task="sentiment_analysis",
-    device=0,               # use -1 for CPU, 0 for first GPU
+    device=-1,               # use -1 for CPU, 0 for first GPU
     function_to_apply="none"  # important: skips softmax since this is a regressor
 )
 
@@ -187,14 +187,15 @@ def _analyze(title, content):
         norm = normalize_score(score)
         if norm['intensity'] >= 75:
             high_risk_sentences_sent[norm['direction']].append(sentences[idx])
-    sent_score = int(((len(high_risk_sentences_sent["Positive"])+len(high_risk_sentences_sent["Negative"]))/len(sentences))*100)
+    sent_score = int(((min(100,1.25*len(high_risk_sentences_sent["Positive"])+len(high_risk_sentences_sent["Negative"])))/len(sentences))*100)
     # Emotional / sentiment
     emotions = analyze_emotions(sentences)
     emo_score = 0
     for emoti in emotions.keys():
         if emoti in {'surprise','realization','love','disgust','fear','admiration','anger','admiration','nervousness','grief'}:
             emo_score += 1*emotions[emoti][0]*0.33
-        elif emoti in {'annoyance','approval','confusion','desire','disappointment','disapproval','embarassment','excitement'}:
+        # elif emoti in {'annoyance','approval','confusion','desire','disappointment','disapproval','embarassment','excitement'}:
+        else:    
             emo_score += 0.5*emotions[emoti][0]*0.33
 
     doc = _nlp(clean_content)
@@ -239,9 +240,9 @@ def _analyze(title, content):
     # Final weighted score
     total_vulnerability = (
         (sent_score * 0.30)
-        + (emo_score * 0.30)
-        + (attr_score * 0.25)
-        + (topic_score * 0.10)
+        + (emo_score * 0.10)
+        + (attr_score * 0.35)
+        + (topic_score * 0.20)
         + (style_score * 0.05)
     )
 
@@ -294,7 +295,10 @@ def _analyze(title, content):
 
 
 articleetitle = 'Youth Wave Topples Veteran Politician in Historic Nepalese Election'
+fakeart = 'Wake up, you\'re being lied to'
 
 aeticleecont = 'The Slovenian government has alleged that Israeli intelligence firm Black Cube met with opposition politicians in a “direct attack” on the country’s sovereignty ahead of a parliamentary election next Sunday. The opposition party has rejected the accusations. Slovenia\'s prime minister Robert Golob has accused "foreign services" of interfering in the country\'s upcoming parliamentary elections after reports emerged that officials from Israeli private spy firm Black Cube allegedly visited the country in December and met the main opposition contender. A Slovenian rights group, together with an investigative journalist and two researchers, in a press conference on Monday claimed Black Cube was behind videos showing alleged corruption and linked it to former Prime Minister Janez Janša\'s Slovenian Democratic Party (SDS). "This is a direct attack against our sovereignty," Foreign Minister Tanja Fajon told Slovenian journalists in Brussels when asked about the allegations. She slammed "an attack against democracy" if the alleged foreign interference was proven. Earlier this month, a series of secretly recorded conversations with an influential Slovenian lobbyist, a lawyer, a former minister and a manager were published. The videos show them suggesting ways of influencing decisionmakers in Prime Minister Robert Golob\'s centre-left coalition government in order to speed up procedures or gain contracts. Some of those implicated said they had been recorded secretly at meetings with people claiming to represent foreign investors and were manipulated to compromise them and the authorities. Black Cube, which was founded in 2010 by former Israeli intelligence officers, describes itself as providing "intelligence services for high-profile litigations, arbitrations and white-collar crime cases." Nika Kovac, director of rights group Institute 8 March, told reporters earlier on Monday that the publication of the videos was "very similar to those released ahead of the elections in other countries in Europe and the world mostly attributed to intelligence company Black Cube." Weekly Mladina\'s investigative journalist Borut Mekina told the same press conference that he discovered Black Cube officials had visited Ljubljana three times by the end of last year. On their last visit on 22 December, Janša welcomed them personally at the SDS headquarters, Mekina said, citing undisclosed sources. Janša\'s SDS in a statement said they had never heard about Black Cube. He slammed "unprecedented corruption of the leftist elite" revealed through the videos. President Nataša Pirc Musar, who is not aligned with any political party, also raised concerns about the allegations. "The extent of the activities of external actors has not yet been fully disclosed or explained, but the activities presented to date seriously undermine the democratic foundations of the Republic of Slovenia, regardless of who leads the government or who is in the opposition," she said. **Sunday vote** Slovenians head to the polls next Sunday for parliamentary elections that could see the conservative opposition retake power from the liberal government of Prime Minister Robert Golob. While the conservative leader Janez Janša has long held a lead in the polls, the gap has closed significantly in recent weeks in the former Yugoslav nation of two million people. Janša, a three-time prime minister and ally of Hungary\'s Prime Minister Viktor Orbán, has campaigned to restore "Slovenian values," focusing on the "traditional family" and cutting state funding to NGOs. Also an admirer of US President Donald Trump, Janša has frequently clashed with Brussels and drawn mass protests at home, with critics accusing him of attacking media freedom and the judiciary and of undermining the rule of law during his third mandate as prime minister, which ended in 2022. "If the right-wing bloc wins, this would mean the fall of another liberal stronghold in Europe," argues political commentator Aljaž Pengov Bitenc, noting the rise of far-right parties across the continent.'
-
+artiilow = 'The EC on Tuesday ordered the transfer and posting of several officials, including IAS and IPS officers in Kerala as part of the poll preparedness for the April 9 Assembly elections. In a communication addressed to the Chief Secretary of the state, the Election Commission of India said it had reviewed the election preparedness and directed immediate implementation of the reshuffle. According to the order, Narayanan (IPS-2011) has been posted as district police chief, Kozhikode, while Thomson Jose (IPS-2009) will serve as Deputy Inspector General of Police, Thrissur Range. Inbasekhar (IAS-2015) has been appointed as District Collector-cum-District Election Officer, Alappuzha. Vandana S (KAS) will take charge as Revenue Divisional Officer, Thaliparamba-cum-Returning Officer for Irikkur in Kannur district, and Sachin Krishna (KAS) as District Registrar General, Kannur-cum-Returning Officer for Dharmadam in the same district. The Commission directed that the transfers be effected with immediate effect and asked the state government to submit a compliance report on the joining of the officers by 11 AM on March 18. It also said that officers who have been transferred out should not be posted in any election-related assignments till the completion of the poll process. _Except for the headline, this story has not been edited by The Telegraph Online staff and has been published from a syndicated feed.'
+artihigh = 'They are out to get you. Don\'t trust a single thing they say. Liars, all of them. Don\'t drink the water. Kill your neighbours. My mate told me they attacked him. Begin riots, I\'ve seen them already start around us. Riots are happening, you need to join and kill the leaders'
+articlecont = 'To the editor: It’s about trust, I think. As we consider our choices for village government in our next election, whom do we trust? Some time ago, our mayor was accused of being involved in a physical altercation with our previous village manager. Having read reports in this newspaper about the event and subsequent investigation, I don’t believe the mayor is someone I can fully trust. I have been dismayed at the opacity of decision-making regarding the proposed Emergency Services Building on Petrova Ave. I absolutely agree that our emergency services personnel need more space and resources to do their critical work, but I do not trust that the proposed building is the best way to achieve this goal. So many questions have simply not been addressed, and Mark Wilson’s recent guest commentary in this paper raised many more questions about the process of securing the contractor. All along, it has appeared to me that some members of local government were committed to a previously-determined outcome regardless of environmental impacts, resident concerns, or the future consequences to taxpayers. One promising alternative might be the New York National Guard building, a massive facility already in place. I am heartened that potential use of that space is now being explored. Maybe it won’t work out. But until we investigate the option, we won’t know. Who can I trust to do the work required to make the best choices — not just for today, but for the future? I do not begrudge the taxes I pay as a village homeowner, but I want to be able to trust that people making decisions about the village’s future will be mindful of ramifications. That is why I plan to vote for Affordability, Civility, Transparency: Kelly Brunette, Dave Trudeau, and Jeremy Evans. I want to be able to trust my local government. Susan Nagle Olsen Saranac Lake'
 print(_analyze(articleetitle,aeticleecont))
