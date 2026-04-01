@@ -405,6 +405,16 @@
   white-space: pre-wrap;
 }
 
+.article-detail__sentence {
+  display: inline;
+}
+
+.article-detail__sentence--high-risk {
+  background-color: rgba(255, 0, 0, 0.861);
+  padding: 0 0.12rem;
+  border-radius: 3px;
+}
+
 .article-detail__link {
   color: #27ccf5;
 }

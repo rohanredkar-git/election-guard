@@ -5,6 +5,30 @@ import ScoreBreakdown from "./ScoreBreakdown";
 const ArticleDetail = ({ article }) => {
   const [showBreakdown, setShowBreakdown] = React.useState(false);
 
+  const highRiskSentences = (article?.score?.linguistic?.high_risk_sentences || []).map((s) => s.sentence.trim().toLowerCase());
+
+  const renderContentWithHighlights = () => {
+    if (!article?.content) {
+      return <em>No content available.</em>;
+    }
+
+    const sentenceRegex = /[^.!?]+[.!?]+|[^.!?]+$/g;
+    const sentences = article.content.match(sentenceRegex) || [article.content];
+
+    return sentences.map((sentence, index) => {
+      const isHighRisk = highRiskSentences.includes(sentence.trim().toLowerCase());
+
+      return (
+        <span
+          key={`sentence-${index}`}
+          className={`article-detail__sentence${isHighRisk ? " article-detail__sentence--high-risk" : ""}`}
+        >
+          {sentence}
+        </span>
+      );
+    });
+  };
+
   return (
     <div className="article-detail">
       <article className="article-detail__card">
@@ -29,7 +53,7 @@ const ArticleDetail = ({ article }) => {
         {showBreakdown ? (
           <ScoreBreakdown outputs={article.score} />
         ) : (
-          <p className="article-detail__body">{article.content}</p>
+          <p className="article-detail__body">{renderContentWithHighlights()}</p>
         )}
       </article>
     </div>
