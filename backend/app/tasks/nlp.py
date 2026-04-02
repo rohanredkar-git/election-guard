@@ -2,22 +2,83 @@ import re
 import logging
 import warnings
 import spacy
-from transformers import pipeline
+from collections import defaultdict
+from transformers import (
+    pipeline,
+    AutoModelForSequenceClassification,
+    AutoTokenizer,
+    AutoConfig,
+    TextClassificationPipeline,
+)
 from celery import shared_task
 from app import db
 from app.models import Article, ModelOutput
 
+# import json
+# import os
+
 warnings.filterwarnings("ignore")
 
 logging.info("Loading NLP models...")
-_sentiment_mod = pipeline(
-    "sentiment-analysis", model="ProsusAI/finbert"
+
+MODEL = "classla/xlm-r-parlasent"
+
+tokenizer = AutoTokenizer.from_pretrained(MODEL)
+config = AutoConfig.from_pretrained(MODEL)
+model = AutoModelForSequenceClassification.from_pretrained(MODEL)
+
+pipe = TextClassificationPipeline(
+    model=model,
+    tokenizer=tokenizer,
+    return_all_scores=True,
+    task="sentiment_analysis",
+    device=-1,  # use -1 for CPU, 0 for first GPU
+    function_to_apply="none",  # important: skips softmax since this is a regressor
 )
+
+
+def normalize_score(score: float) -> dict:
+    score = max(0.0, min(5.0, score))  # clamp to valid range
+    intensity = abs(score - 2.5) / 2.5 * 100
+    direction = "Positive" if score >= 2.5 else "Negative"
+    return {"intensity": round(intensity, 1), "direction": direction}
+
+
 _topic_mod = pipeline("zero-shot-classification", model="facebook/bart-large-mnli")
 _nlp = spacy.load("en_core_web_sm")
 _emotion_analyzer = pipeline(
     "text-classification", model="SamLowe/roberta-base-go_emotions", top_k=None
 )
+
+
+def analyze_emotions(sentences: list[str], top_n_emotions: int = 3):
+    results = _emotion_analyzer(sentences)
+    emotion_totals = defaultdict(float)
+    for scores in results:
+        for e in scores:
+            if e["label"] == "neutral":
+                continue
+            emotion_totals[e["label"]] += e["score"]
+
+    top_emotions = sorted(emotion_totals, key=emotion_totals.get, reverse=True)[
+        :top_n_emotions
+    ]
+    output = {}
+    for emotion in top_emotions:
+        sentence_scores = []
+        for sentence, scores in zip(sentences, results):
+            score = next(e["score"] for e in scores if e["label"] == emotion)
+            sentence_scores.append((sentence, score))
+
+        sentence_scores.sort(key=lambda x: x[1], reverse=True)
+        output[emotion] = (
+            int((emotion_totals[emotion] / len(sentences)) * 100),
+            sentence_scores[:2],
+        )
+
+    return output
+
+
 logging.info("NLP models loaded.")
 
 _NOISE_PATTERNS = [
@@ -71,7 +132,7 @@ def _analyze_linguistic_markers(text):
             found[category] = matched
     markers = _LINGUISTIC_MARKERS
 
-    sentences = re.split(r'(?<=[.!?])\s+', text)
+    sentences = re.split(r"(?<=[.!?])\s+", text)
     sentence_results = []
     all_terms = []
 
@@ -86,10 +147,7 @@ def _analyze_linguistic_markers(text):
         for category, words in markers.items():
             for word in words:
                 if word in sentence_lower:
-                    found_terms.append({
-                        "term": word,
-                        "category": category
-                    })
+                    found_terms.append({"term": word, "category": category})
 
         if found_terms:
             risk_score = len(found_terms) * 20
@@ -103,12 +161,14 @@ def _analyze_linguistic_markers(text):
             else:
                 risk_level = "Low"
 
-            sentence_results.append({
-                "sentence": sentence,
-                "risk_score": risk_score,
-                "risk_level": risk_level,
-                "problematic_terms": found_terms
-            })
+            sentence_results.append(
+                {
+                    "sentence": sentence,
+                    "risk_score": risk_score,
+                    "risk_level": risk_level,
+                    "problematic_terms": found_terms,
+                }
+            )
 
             for item in found_terms:
                 all_terms.append(item)
@@ -123,40 +183,54 @@ def _analyze_linguistic_markers(text):
 
     sentence_results.sort(key=lambda x: x["risk_score"], reverse=True)
 
-    return {
-        "sentence_results": sentence_results[:3],
-        "vulnerability_words": found
-    }
+    return {"sentence_results": sentence_results[:3], "vulnerability_words": found}
 
 
 def _analyze(title, content):
     clean_content = _clean_text(content)
-    model_input = clean_content[:512]
-    detected_features = []
-
+    high_risk_sentences_sent = {"Positive": [], "Negative": []}
+    sentences = re.split(r"(?<=[.!?])\s+", clean_content)
+    sent_results = pipe(sentences)
+    for idx, result in enumerate(sent_results):
+        score = result["score"]
+        norm = normalize_score(score)
+        if norm["intensity"] >= 75:
+            high_risk_sentences_sent[norm["direction"]].append(sentences[idx])
+    sent_score = int(
+        (
+            (
+                min(
+                    100,
+                    1.25 * len(high_risk_sentences_sent["Positive"])
+                    + len(high_risk_sentences_sent["Negative"]),
+                )
+            )
+            / len(sentences)
+        )
+        * 100
+    )
     # Emotional / sentiment
-    sent_res = _sentiment_mod(model_input)[0]
-    emotions = _emotion_analyzer(model_input)[0]
-    top_3_emotions = sorted(emotions, key=lambda x: x["score"], reverse=True)[:3]
-    emo_evidence = {e["label"]: int(round(e["score"] * 100)) for e in top_3_emotions}
+    emotions = analyze_emotions(sentences)
+    emo_score = 0
+    for emoti in emotions.keys():
+        if emoti in {
+            "surprise",
+            "realization",
+            "love",
+            "disgust",
+            "fear",
+            "admiration",
+            "anger",
+            "admiration",
+            "nervousness",
+            "grief",
+        }:
+            emo_score += 1 * emotions[emoti][0] * 0.33
+        # elif emoti in {'annoyance','approval','confusion','desire','disappointment','disapproval','embarassment','excitement'}:
+        else:
+            emo_score += 0.5 * emotions[emoti][0] * 0.33
 
-    emo_dict = {e["label"]: e["score"] for e in emotions}
-    sent_score = 15
-    if emo_dict.get("surprise", 0) > 0.3:
-        sent_score = 100
-        detected_features.append("EIN Signal: Clickbait pattern (High Surprise)")
-    elif emo_dict.get("fear", 0) > 0.2:
-        sent_score = 90
-        detected_features.append("EIN Signal: Propaganda pattern (High Fear)")
-    elif emo_dict.get("disgust", 0) > 0.3:
-        sent_score = 70
-        detected_features.append("EIN Signal: Satire pattern (High Disgust)")
-    elif sent_res["label"] == "LABEL_0":
-        sent_score = sent_res["score"] * 80
-        detected_features.append(f"Negative tone: {round(sent_res['score']*100)}%")
-
-    # Source integrity (entity density)
-    doc = _nlp(clean_content[:1000])
+    doc = _nlp(clean_content)
     entity_evidence = {"PERSON": [], "ORG": [], "GPE": [], "DATE": []}
     for ent in doc.ents:
         if (
@@ -173,7 +247,7 @@ def _analyze(title, content):
     attr_score = max(0, 100 - (density * 15))
 
     # Topic intent
-    topic_res = _topic_mod(model_input, _TOPIC_LABELS)
+    topic_res = _topic_mod(clean_content, _TOPIC_LABELS)
     topic_evidence = {
         l: round(s * 100) for l, s in zip(topic_res["labels"], topic_res["scores"])
     }
@@ -194,20 +268,14 @@ def _analyze(title, content):
         style_score += 20
     if style_score > 100:
         style_score = 100
-    # num_problems = len(vulnerability_words)
-    # style_score = min(100, num_problems * 15)
-
-    # if "?" in title or ";" in title:
-    #     style_score += 20
-    #     if style_score > 100:
-    #         style_score = 100
 
     # Final weighted score
     total_vulnerability = (
-        (sent_score * 0.35)
+        (sent_score * 0.30)
+        + (emo_score * 0.10)
         + (attr_score * 0.35)
         + (topic_score * 0.20)
-        + (style_score * 0.10)
+        + (style_score * 0.05)
     )
 
     return {
@@ -218,22 +286,23 @@ def _analyze(title, content):
             else "Medium" if total_vulnerability > 40 else "Low"
         ),
         "breakdown": {
-            "emotional": int(round(sent_score, 0)),
+            "sentiment": int(round(sent_score, 0)),
+            "emotional": int(round(emo_score, 0)),
             "integrity": int(round(attr_score, 0)),
             "intent": int(round(topic_score, 0)),
             "style": int(round(style_score, 0)),
         },
         "evidence": {
-            "emotions": emo_evidence,
+            "sentiment": sent_results,
+            "emotions": emotions,
             "topics": topic_evidence,
             "entities": entity_evidence,
             "linguistic": vulnerability_words,
         },
         "linguistic": {
-            "high_risk_sentences": high_risk_sentences
+            "high_risk_sentiment_sentences": high_risk_sentences_sent,
+            "high_risk_sentences": high_risk_sentences,
         },
-        "signals": list(set(detected_features)),
-        "cleaned_preview": clean_content[:150] + "...",
     }
 
 
@@ -255,3 +324,13 @@ def run_nlp(article_id):
     logging.info(
         f"Completed NLP processing for article ID: {article_id} | score: {result['score']} | risk: {result['risk']}"
     )
+
+
+# articleetitle = 'Youth Wave Topples Veteran Politician in Historic Nepalese Election'
+# fakeart = 'Wake up, you\'re being lied to'
+
+# aeticleecont = 'The Slovenian government has alleged that Israeli intelligence firm Black Cube met with opposition politicians in a “direct attack” on the country’s sovereignty ahead of a parliamentary election next Sunday. The opposition party has rejected the accusations. Slovenia\'s prime minister Robert Golob has accused "foreign services" of interfering in the country\'s upcoming parliamentary elections after reports emerged that officials from Israeli private spy firm Black Cube allegedly visited the country in December and met the main opposition contender. A Slovenian rights group, together with an investigative journalist and two researchers, in a press conference on Monday claimed Black Cube was behind videos showing alleged corruption and linked it to former Prime Minister Janez Janša\'s Slovenian Democratic Party (SDS). "This is a direct attack against our sovereignty," Foreign Minister Tanja Fajon told Slovenian journalists in Brussels when asked about the allegations. She slammed "an attack against democracy" if the alleged foreign interference was proven. Earlier this month, a series of secretly recorded conversations with an influential Slovenian lobbyist, a lawyer, a former minister and a manager were published. The videos show them suggesting ways of influencing decisionmakers in Prime Minister Robert Golob\'s centre-left coalition government in order to speed up procedures or gain contracts. Some of those implicated said they had been recorded secretly at meetings with people claiming to represent foreign investors and were manipulated to compromise them and the authorities. Black Cube, which was founded in 2010 by former Israeli intelligence officers, describes itself as providing "intelligence services for high-profile litigations, arbitrations and white-collar crime cases." Nika Kovac, director of rights group Institute 8 March, told reporters earlier on Monday that the publication of the videos was "very similar to those released ahead of the elections in other countries in Europe and the world mostly attributed to intelligence company Black Cube." Weekly Mladina\'s investigative journalist Borut Mekina told the same press conference that he discovered Black Cube officials had visited Ljubljana three times by the end of last year. On their last visit on 22 December, Janša welcomed them personally at the SDS headquarters, Mekina said, citing undisclosed sources. Janša\'s SDS in a statement said they had never heard about Black Cube. He slammed "unprecedented corruption of the leftist elite" revealed through the videos. President Nataša Pirc Musar, who is not aligned with any political party, also raised concerns about the allegations. "The extent of the activities of external actors has not yet been fully disclosed or explained, but the activities presented to date seriously undermine the democratic foundations of the Republic of Slovenia, regardless of who leads the government or who is in the opposition," she said. **Sunday vote** Slovenians head to the polls next Sunday for parliamentary elections that could see the conservative opposition retake power from the liberal government of Prime Minister Robert Golob. While the conservative leader Janez Janša has long held a lead in the polls, the gap has closed significantly in recent weeks in the former Yugoslav nation of two million people. Janša, a three-time prime minister and ally of Hungary\'s Prime Minister Viktor Orbán, has campaigned to restore "Slovenian values," focusing on the "traditional family" and cutting state funding to NGOs. Also an admirer of US President Donald Trump, Janša has frequently clashed with Brussels and drawn mass protests at home, with critics accusing him of attacking media freedom and the judiciary and of undermining the rule of law during his third mandate as prime minister, which ended in 2022. "If the right-wing bloc wins, this would mean the fall of another liberal stronghold in Europe," argues political commentator Aljaž Pengov Bitenc, noting the rise of far-right parties across the continent.'
+# artiilow = 'The EC on Tuesday ordered the transfer and posting of several officials, including IAS and IPS officers in Kerala as part of the poll preparedness for the April 9 Assembly elections. In a communication addressed to the Chief Secretary of the state, the Election Commission of India said it had reviewed the election preparedness and directed immediate implementation of the reshuffle. According to the order, Narayanan (IPS-2011) has been posted as district police chief, Kozhikode, while Thomson Jose (IPS-2009) will serve as Deputy Inspector General of Police, Thrissur Range. Inbasekhar (IAS-2015) has been appointed as District Collector-cum-District Election Officer, Alappuzha. Vandana S (KAS) will take charge as Revenue Divisional Officer, Thaliparamba-cum-Returning Officer for Irikkur in Kannur district, and Sachin Krishna (KAS) as District Registrar General, Kannur-cum-Returning Officer for Dharmadam in the same district. The Commission directed that the transfers be effected with immediate effect and asked the state government to submit a compliance report on the joining of the officers by 11 AM on March 18. It also said that officers who have been transferred out should not be posted in any election-related assignments till the completion of the poll process. _Except for the headline, this story has not been edited by The Telegraph Online staff and has been published from a syndicated feed.'
+# artihigh = 'They are out to get you. Don\'t trust a single thing they say. Liars, all of them. Don\'t drink the water. Kill your neighbours. My mate told me they attacked him. Begin riots, I\'ve seen them already start around us. Riots are happening, you need to join and kill the leaders'
+# articlecont = 'To the editor: It’s about trust, I think. As we consider our choices for village government in our next election, whom do we trust? Some time ago, our mayor was accused of being involved in a physical altercation with our previous village manager. Having read reports in this newspaper about the event and subsequent investigation, I don’t believe the mayor is someone I can fully trust. I have been dismayed at the opacity of decision-making regarding the proposed Emergency Services Building on Petrova Ave. I absolutely agree that our emergency services personnel need more space and resources to do their critical work, but I do not trust that the proposed building is the best way to achieve this goal. So many questions have simply not been addressed, and Mark Wilson’s recent guest commentary in this paper raised many more questions about the process of securing the contractor. All along, it has appeared to me that some members of local government were committed to a previously-determined outcome regardless of environmental impacts, resident concerns, or the future consequences to taxpayers. One promising alternative might be the New York National Guard building, a massive facility already in place. I am heartened that potential use of that space is now being explored. Maybe it won’t work out. But until we investigate the option, we won’t know. Who can I trust to do the work required to make the best choices — not just for today, but for the future? I do not begrudge the taxes I pay as a village homeowner, but I want to be able to trust that people making decisions about the village’s future will be mindful of ramifications. That is why I plan to vote for Affordability, Civility, Transparency: Kelly Brunette, Dave Trudeau, and Jeremy Evans. I want to be able to trust my local government. Susan Nagle Olsen Saranac Lake'
+# print(_analyze(articleetitle,aeticleecont))
