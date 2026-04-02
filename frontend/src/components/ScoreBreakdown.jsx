@@ -59,7 +59,7 @@ const ScoreBreakdown = ({ outputs }) => {
       {evidence?.emotions && Object.keys(evidence.emotions).length > 0 && (
         <Section title="[1] Emotional Model">
           {Object.entries(evidence.emotions).map(([emotion, val]) => (
-            <ScoreRow key={emotion} label={emotion} value={val} />
+            <ScoreRow key={emotion} label={emotion} value={val[0]} />
           ))}
         </Section>
       )}

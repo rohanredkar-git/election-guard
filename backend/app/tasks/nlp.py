@@ -191,24 +191,48 @@ def _analyze(title, content):
     high_risk_sentences_sent = {"Positive": [], "Negative": []}
     sentences = re.split(r"(?<=[.!?])\s+", clean_content)
     sent_results = pipe(sentences)
+    # for idx, result in enumerate(sent_results):
+    #     score = result["score"]
+    #     norm = normalize_score(score)
+    #     if norm["intensity"] >= 85:
+    #         high_risk_sentences_sent[norm["direction"]].append(sentences[idx])
+    # sent_score = int(
+    #     (
+    #         (
+    #             min(
+    #                 100,
+    #                 1.25 * len(high_risk_sentences_sent["Positive"])
+    #                 + len(high_risk_sentences_sent["Negative"]),
+    #             )
+    #         )
+    #         / len(sentences)
+    #     )
+    #     * 100
+    # )
+    scored = []
     for idx, result in enumerate(sent_results):
         score = result["score"]
         norm = normalize_score(score)
-        if norm["intensity"] >= 75:
-            high_risk_sentences_sent[norm["direction"]].append(sentences[idx])
-    sent_score = int(
-        (
-            (
-                min(
-                    100,
-                    1.25 * len(high_risk_sentences_sent["Positive"])
-                    + len(high_risk_sentences_sent["Negative"]),
-                )
-            )
-            / len(sentences)
-        )
-        * 100
+        scored.append((sentences[idx], score, norm['intensity'], norm['direction']))
+
+    # Sort and pick top 2 per direction
+    # Positive → highest raw score; Negative → lowest raw score
+    positives = sorted(
+        [s for s in scored if s[3] == 'Positive' and s[2]>80],
+        key=lambda x: x[2],
+        reverse=True
     )
+    negatives = sorted(
+        [s for s in scored if s[3] == 'Negative' and s[2]>80],
+        key=lambda x: x[2], 
+        reverse=True   # ascending: lowest score = most negative
+    )
+    sent_score = int(min(1,1.25*(len(positives)+len(negatives))/len(sentences))*100)
+
+    high_risk_sentences_sent = {
+        'Positive': [s[0] for s in positives[:2]],
+        'Negative': [s[0] for s in negatives[:2]],
+    }
     # Emotional / sentiment
     emotions = analyze_emotions(sentences)
     emo_score = 0
@@ -251,12 +275,14 @@ def _analyze(title, content):
     topic_evidence = {
         l: round(s * 100) for l, s in zip(topic_res["labels"], topic_res["scores"])
     }
-    top_label = topic_res["labels"][0]
-    topic_score = (
-        topic_res["scores"][0] * 100
-        if top_label in ["conspiracy theory", "unverified rumor"]
-        else 20
-    )
+    # top_label = topic_res["labels"][0]
+    topic_score = 0
+    if topic_res["labels"][0] in ["conspiracy theory", "unverified rumor"]:
+        topic_score += 15
+    topic_score += topic_evidence["conspiracy theory"]
+    topic_score += topic_evidence["unverified rumor"]
+
+    topic_score = min(100, topic_score)
 
     # Linguistic style
     problematic_lexicon = _analyze_linguistic_markers(clean_content)
@@ -277,6 +303,19 @@ def _analyze(title, content):
         + (topic_score * 0.20)
         + (style_score * 0.05)
     )
+    if sent_score > 60:
+        total_vulnerability += 5
+    if emo_score > 60:
+        total_vulnerability += 5
+    if attr_score > 60:
+        total_vulnerability += 5
+    if topic_score > 60:
+        total_vulnerability += 5
+    if style_score > 60:
+        total_vulnerability += 5
+
+    total_vulnerability = min(100, total_vulnerability)
+    
 
     return {
         "score": round(total_vulnerability, 2),

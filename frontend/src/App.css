@@ -418,6 +418,34 @@
 .article-detail__link {
   color: #27ccf5;
 }
+
+/* Positive high-risk → green */
+.article-detail__sentence--positive {
+  background-color: rgba(34, 197, 94, 0.25);
+  border-bottom: 2px solid #16a34a;
+  border-radius: 2px;
+}
+
+/* Negative high-risk → red */
+.article-detail__sentence--negative {
+  background-color: rgba(239, 68, 68, 0.2);
+  border-bottom: 2px solid #dc2626;
+  border-radius: 2px;
+}
+
+/* Emotions → yellow */
+.article-detail__sentence--emotion {
+  background-color: rgba(234, 179, 8, 0.25);
+  border-bottom: 2px solid #ca8a04;
+  border-radius: 2px;
+}
+
+/* Entities → red (softer than negative high-risk) */
+.article-detail__sentence--entity {
+  background-color: rgba(68, 79, 239, 0.12);
+  border-bottom: 2px solid #2c45c5;
+  border-radius: 2px;
+}
 /* ─── Tags / Badges ────────────────────────────────────────────────────────── */
 
 .tag {
