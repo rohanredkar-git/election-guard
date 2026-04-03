@@ -2,6 +2,8 @@ from flask import Flask
 from config import Config
 from article_routes import article_bp
 from search_routes import search_bp
+from auth_routes import auth_bp
+from user_routes import user_bp
 from app.db import db
 from app.models import NewsOutlet, Article, ModelOutput
 from app.celery_app import make_celery
