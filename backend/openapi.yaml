@@ -8,12 +8,18 @@ info:
 
     * Search for articles
     * Get article by ID
-  version: 1.0.0
+  version: 1.1.0
+servers:
+  - url: http://localhost:5000
 tags:
   - name: articles
     description: Access articles and analysis data
   - name: search
     description: Filter articles by keyword
+  - name: auth
+    description: Log in and register user accounts
+  - name: bookmark
+    description: Add, remove and view bookmarks
 paths:
   /articles/{articleId}:
     get:
@@ -38,12 +44,8 @@ paths:
                 $ref: '#/components/schemas/Article'
         '404':
           description: Article not found
-        default:
+        '500':
           description: Unexpected error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
   /search:
     get:
       tags:
@@ -67,12 +69,102 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/SearchResult'
-        default:
+        '500':
           description: Unexpected error
+  /auth/login:
+    post:
+      tags:
+        - auth
+      summary: Log in to user account
+      description: Using username and password, get authentication token
+      operationId: authLogin
+      requestBody:
+        description: login details
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDetails'
+      responses:
+        '200':
+          description: Login success
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Login failure
+        '500':
+          description: Unexpected error
+  /auth/register:
+    post:
+      tags:
+        - auth
+      summary: Create a user account
+      description: Create a user account
+      operationId: authRegister
+      requestBody:
+        description: registration details
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationDetails'
+      responses:
+        '200':
+          description: response message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '409':
+          description: Username is already taken
+        '500':
+          description: Unexpected error
+  /article/{articleId}/bookmark:
+    put:
+      tags:
+        - bookmark
+      summary: Bookmark an article
+      description: Bookmark an article with article id, authentication token should be in header
+      parameters:
+        - name: articleId
+          in: path
+          description: ID of article
+          required: true
+          schema:
+            type: integer
+        - name: on
+          in: query
+          required: true
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: OK
+        '403':
+          description: Invalid token
+        '500':
+          description: Unexpected error
+      security:
+        - bearerTokenAuthentication: []
+  /user/bookmarks:
+    get:
+      tags:
+        - bookmark
+      summary: Get all user's bookmarked articles
+      description: Get list of all user's bookmarked articles, authentication token should be in header
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SearchResult'
+        '403':
+          description: Invalid token
+        '500':
+          description: Unexpected error
 components:
   schemas:
     Article:
@@ -107,7 +199,6 @@ components:
       properties:
         id:
           type: integer
-          format: int64
           example: 10
         title:
           type: string
@@ -121,13 +212,38 @@ components:
         score:
           type: number
           example: 87.67
-    Error:
+    LoginDetails:
       type: object
       properties:
-        code:
+        username:
           type: string
-        message:
+          example: username1
+        password:
           type: string
-      required:
-        - code
-        - message
+          example: password1
+    LoginResponse:
+        type: object
+        properties:
+            token:
+              type: string
+              example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwIn0.f_extJjkAHrF_9G32nR47dxt8gnyuDj4xFgKvQhqPaE
+    RegistrationDetails:
+        type: object
+        properties:
+          username:
+            type: string
+            example: username1
+          password:
+            type: string
+            example: password1
+    RegistrationResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwIn0.f_extJjkAHrF_9G32nR47dxt8gnyuDj4xFgKvQhqPaE
+  securitySchemes:
+    bearerTokenAuthentication:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
