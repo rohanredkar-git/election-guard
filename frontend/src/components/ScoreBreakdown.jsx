@@ -48,10 +48,11 @@ const ScoreBreakdown = ({ outputs }) => {
       <Section title="Score Breakdown">
         {breakdown && (
           <>
-            <BreakdownBar label="Emotional Tone"    value={breakdown.emotional ?? 0} />
-            <BreakdownBar label="Source Integrity"  value={breakdown.integrity ?? 0} />
-            <BreakdownBar label="Intent Clarity"    value={breakdown.intent ?? 0} />
-            <BreakdownBar label="Writing Style"     value={breakdown.style ?? 0} />
+            <BreakdownBar label="Source Integrity"  value={100-breakdown.integrity ?? 0} />
+            <BreakdownBar label="Non-Neutral Sentiment"    value={100-breakdown.sentiment ?? 0} />
+            <BreakdownBar label="Intent Clarity"    value={100-breakdown.intent ?? 0} />
+            <BreakdownBar label="Emotional Tone"    value={100-breakdown.emotional ?? 0} />
+            <BreakdownBar label="Writing Style"     value={100-breakdown.style ?? 0} />
           </>
         )}
       </Section>

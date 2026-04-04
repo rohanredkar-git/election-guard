@@ -9,8 +9,48 @@ const ENTITY_TYPE_CLASS = {
   DATE:   "entity--date",
 };
 
+// Strips markdown syntax and returns plain text.
+const stripMarkdown = (text) => {
+  return text
+    // Remove setext-style heading underlines (===== or -----)
+    .replace(/^[=\-]{2,}\s*$/gm, "")
+    // Remove ATX heading hashes, keep the heading text
+    .replace(/^#{1,6}\s+/gm, "")
+    // Remove horizontal rules
+    .replace(/^[-*_]{3,}\s*$/gm, "")
+    // Remove blockquote markers
+    .replace(/^\s*>\s?/gm, "")
+    // Remove unordered list markers
+    .replace(/^\s*[-*+]\s+/gm, "")
+    // Remove ordered list markers
+    .replace(/^\s*\d+\.\s+/gm, "")
+    // Remove images, keep alt text
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    // Remove links, keep link text
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    // Remove bold+italic (*** or ___)
+    .replace(/\*{3}([^*]+)\*{3}/g, "$1")
+    .replace(/_{3}([^_]+)_{3}/g, "$1")
+    // Remove bold (** or __)
+    .replace(/\*{2}([^*]+)\*{2}/g, "$1")
+    .replace(/_{2}([^_]+)_{2}/g, "$1")
+    // Remove italic (* or _)
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/_([^_]+)_/g, "$1")
+    // Remove inline code backticks, keep content
+    .replace(/`([^`]+)`/g, "$1")
+    // Remove fenced code block markers, keep code content
+    .replace(/^```[^\n]*\n([\s\S]*?)```/gm, "$1")
+    // Remove strikethrough
+    .replace(/~~([^~]+)~~/g, "$1")
+    // Collapse 3+ newlines into 2
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+};
+
 const ArticleDetail = ({ article }) => {
   const [showBreakdown, setShowBreakdown] = React.useState(false);
+  const [showHighlights, setShowHighlights] = React.useState(false);
 
   const highRiskData = article?.score?.linguistic?.high_risk_sentiment_sentences || {};
   const highRiskPositive = new Set(
@@ -36,7 +76,6 @@ const ArticleDetail = ({ article }) => {
     })
   );
 
-  // Build a flat list of { text, typeClass } for all entities across all types
   const entitiesData = article?.score?.evidence?.entities || {};
   const entityList = Object.entries(entitiesData).flatMap(([type, arr]) =>
     Array.isArray(arr)
@@ -48,6 +87,7 @@ const ArticleDetail = ({ article }) => {
   );
 
   const getSentenceClass = (sentence) => {
+    if (!showHighlights) return "article-detail__sentence";
     const key = sentence.trim().toLowerCase();
     const classes = ["article-detail__sentence"];
     if (highRiskPositive.has(key)) {
@@ -60,20 +100,14 @@ const ArticleDetail = ({ article }) => {
     return classes.join(" ");
   };
 
-  // Splits a sentence string around entity matches, returning an array of
-  // plain strings and { text, typeClass } objects.
   const splitByEntities = (sentence) => {
     if (!entityList.length) return [sentence];
 
-    // Sort longest first so overlapping matches favour the longer entity
     const sorted = [...entityList].sort((a, b) => b.text.length - a.text.length);
-
-    // Build a single regex that matches any entity (case-insensitive)
     const pattern = sorted
       .map((e) => e.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
       .join("|");
     const regex = new RegExp(`(${pattern})`, "gi");
-
     const parts = sentence.split(regex);
 
     return parts.map((part) => {
@@ -87,8 +121,9 @@ const ArticleDetail = ({ article }) => {
   const renderContentWithHighlights = () => {
     if (!article?.content) return <em>No content available.</em>;
 
+    const plainText = stripMarkdown(article.content);
     const sentenceRegex = /[^.!?]+[.!?]+|[^.!?]+$/g;
-    const sentences = article.content.match(sentenceRegex) || [article.content];
+    const sentences = plainText.match(sentenceRegex) || [plainText];
 
     return sentences.map((sentence, sIdx) => (
       <span key={`s-${sIdx}`} className={getSentenceClass(sentence)}>
@@ -96,7 +131,7 @@ const ArticleDetail = ({ article }) => {
           typeof part === "string" ? (
             part
           ) : (
-            <span key={`e-${sIdx}-${pIdx}`} className={`article-detail__sentence--entity ${part.typeClass}`}>
+            <span key={`e-${sIdx}-${pIdx}`} className={showHighlights ? `article-detail__sentence--entity ${part.typeClass}` : undefined}>
               {part.text}
             </span>
           )
@@ -114,9 +149,35 @@ const ArticleDetail = ({ article }) => {
             <a className="article-detail__link" href={article.url} target="_blank" rel="noreferrer">
               Continue to article
             </a>
+            {showHighlights && (
+              <div className="article-detail__meta_tags">
+                <div className="article-detail__tag-row">
+                  <a className="article-detail__sentence--positive">Overtly Positive</a>
+                  <span className="article-detail__tag-note"> - (Top 2)</span>
+                </div>
+                <div className="article-detail__tag-row">
+                  <a className="article-detail__sentence--negative">Overtly Negative</a>
+                  <span className="article-detail__tag-note"> - (Top 2)</span>
+                </div>
+                <div className="article-detail__tag-row">
+                  <a className="article-detail__sentence--emotion">Emotionally Charged</a>
+                  <span className="article-detail__tag-note"> - (Top 2 per emotion)</span>
+                </div>
+                <div className="article-detail__tag-row">
+                  <a className="article-detail__sentence--entity">Explicit Information</a>
+                  <span className="article-detail__tag-note"> - (All)</span>
+                </div>
+              </div>
+            )}
           </div>
           <div className="article-detail__score">
             <ScoreBadge score={article.score.score} size="lg" />
+            <button
+              className={`breakdown-toggle-btn ${showHighlights ? "breakdown-toggle-btn--active" : ""}`}
+              onClick={() => setShowHighlights((v) => !v)}
+            >
+              {showHighlights ? "Hide Justification" : "Show Justification"}
+            </button>
             <button
               className={`breakdown-toggle-btn ${showBreakdown ? "breakdown-toggle-btn--active" : ""}`}
               onClick={() => setShowBreakdown((v) => !v)}

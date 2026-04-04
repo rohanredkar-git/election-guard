@@ -357,7 +357,9 @@
 }
 
 .article-detail__card {
-  background: rgba(30, 41, 59, 0.7);
+  /* background: rgba(30, 41, 59, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.15); */
+  background: rgba(15, 21, 30, 0.7);
   border: 1px solid rgba(148, 163, 184, 0.15);
   border-radius: 12px;
   padding: 2.5rem;
@@ -387,6 +389,25 @@
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.article-detail__meta_tags {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+  align-items: flex-start;
+  color: #cbd5e1;
+}
+
+.article-detail__tag-row {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.article-detail__tag-note {
+  margin-left: 6px;
+  color: #666;
 }
 
 .article-detail__score {
