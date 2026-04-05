@@ -5,7 +5,7 @@ from search_routes import search_bp
 from auth_routes import auth_bp
 from user_routes import user_bp
 from app.db import db
-from app.models import NewsOutlet, Article, ModelOutput
+from app.models import NewsOutlet, Article, ModelOutput, User, Bookmark
 from app.celery_app import make_celery
 from sqlalchemy import create_engine
 from sqlalchemy_utils import create_database, database_exists
@@ -17,6 +17,8 @@ def create_app():
     CORS(app)#TODO: config CORS properly in prod
     app.register_blueprint(article_bp)
     app.register_blueprint(search_bp)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(user_bp)
     app.config.from_object(Config)
     db.init_app(app)
     make_celery(app)

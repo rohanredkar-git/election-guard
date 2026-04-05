@@ -1,0 +1,249 @@
+openapi: 3.0.4
+info:
+  title: Election Guard API - OpenAPI 3.0
+  description: |-
+    Article and evaluation access API
+
+    ### Features:
+
+    * Search for articles
+    * Get article by ID
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000
+tags:
+  - name: articles
+    description: Access articles and analysis data
+  - name: search
+    description: Filter articles by keyword
+  - name: auth
+    description: Log in and register user accounts
+  - name: bookmark
+    description: Add, remove and view bookmarks
+paths:
+  /articles/{articleId}:
+    get:
+      tags:
+        - articles
+      summary: Get article
+      description: Access injested article by ID including its contents, metadata and score.
+      operationId: getArticle
+      parameters:
+        - name: articleId
+          in: path
+          description: ID of article
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Article'
+        '404':
+          description: Article not found
+        '500':
+          description: Unexpected error
+  /search:
+    get:
+      tags:
+        - search
+      summary: Search for articles
+      description: Get articles filtered by keyword
+      operationId: searchQuery
+      parameters:
+        - name: tags
+          in: query
+          description: Keyword to filter by
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SearchResult'
+        '500':
+          description: Unexpected error
+  /auth/login:
+    post:
+      tags:
+        - auth
+      summary: Log in to user account
+      description: Using username and password, get authentication token
+      operationId: authLogin
+      requestBody:
+        description: login details
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDetails'
+      responses:
+        '200':
+          description: Login success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Login failure
+        '500':
+          description: Unexpected error
+  /auth/register:
+    post:
+      tags:
+        - auth
+      summary: Create a user account
+      description: Create a user account
+      operationId: authRegister
+      requestBody:
+        description: registration details
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationDetails'
+      responses:
+        '200':
+          description: response message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '409':
+          description: Username is already taken
+        '500':
+          description: Unexpected error
+  /article/{articleId}/bookmark:
+    put:
+      tags:
+        - bookmark
+      summary: Bookmark an article
+      description: Bookmark an article with article id, authentication token should be in header
+      parameters:
+        - name: articleId
+          in: path
+          description: ID of article
+          required: true
+          schema:
+            type: integer
+        - name: on
+          in: query
+          required: true
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: OK
+        '403':
+          description: Invalid token
+        '500':
+          description: Unexpected error
+      security:
+        - bearerTokenAuthentication: []
+  /user/bookmarks:
+    get:
+      tags:
+        - bookmark
+      summary: Get all user's bookmarked articles
+      description: Get list of all user's bookmarked articles, authentication token should be in header
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SearchResult'
+        '403':
+          description: Invalid token
+        '500':
+          description: Unexpected error
+components:
+  schemas:
+    Article:
+      type: object
+      properties:
+        title:
+          type: string
+          example: You won't believe what the brown fox did
+        news_outlet:
+          type: string
+          example: Sleepy Dog News
+        url:
+          type: string
+          example: https://sdn.com.au/1234
+        topic:
+          type: string
+          example: sleepy dog discrimination
+        date:
+          type: string
+          example: 1625309472.357246
+        content:
+          type: string
+          example: The quick brown fox jumps over the lazy dog...
+        report:
+          type: string
+          example: Vulnerable because ...
+        score:
+          type: number
+          example: 87.67
+    SearchResult:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 10
+        title:
+          type: string
+          example: You won't believe what the brown fox did
+        topic:
+          type: string
+          example: sleepy dog discrimination
+        news_outlet:
+          type: string
+          example: Sleepy Dog News
+        score:
+          type: number
+          example: 87.67
+    LoginDetails:
+      type: object
+      properties:
+        username:
+          type: string
+          example: username1
+        password:
+          type: string
+          example: password1
+    LoginResponse:
+        type: object
+        properties:
+            token:
+              type: string
+              example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwIn0.f_extJjkAHrF_9G32nR47dxt8gnyuDj4xFgKvQhqPaE
+    RegistrationDetails:
+        type: object
+        properties:
+          username:
+            type: string
+            example: username1
+          password:
+            type: string
+            example: password1
+    RegistrationResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwIn0.f_extJjkAHrF_9G32nR47dxt8gnyuDj4xFgKvQhqPaE
+  securitySchemes:
+    bearerTokenAuthentication:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
