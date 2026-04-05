@@ -9,6 +9,7 @@
 .dashboard__body {
   display: flex;
   min-height: calc(100vh - 52px);
+  align-items: flex-start;
 }
 
 .dashboard__main {
@@ -175,6 +176,8 @@
   background: rgba(10, 17, 32, 0.6);
   border-right: 1px solid rgba(148, 163, 184, 0.1);
   padding: 1.75rem 1.25rem;
+  position: sticky;
+  top: 0;
 }
 
 .sidebar__heading {
