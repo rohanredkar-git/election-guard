@@ -1,4 +1,4 @@
-from app.db import global_engine
+from app.db import global_engine, db
 from app.models import Article, NewsOutlet
 from sqlalchemy import text
 
@@ -7,21 +7,6 @@ from sqlalchemy import text
     in the database as if in the search format
 """
 def get_all_articles():
-    """
-    outlet = NewsOutlet(id=5, name='fox', country="australia")
-    db.session.add(outlet)
-    db.session.commit()
-    new_article = Article(
-        title="Dummy Article",
-        content="The quick brown fox jumps over the lazy dog",
-        url="https://happybirthday.com.au",
-        hash="4",
-        news_outlet=5,
-        status="scraped",
-    )
-    db.session.add(new_article)
-    db.session.commit()
-    """
     with global_engine.connect() as conn:
         query = text(   "SELECT a.id, a.title, a.topic, 0, o.name " \
                         "FROM articles a " \
@@ -86,3 +71,87 @@ def get_article(article_id):
         }
         return result
     return None
+
+def add_test_article():
+    outlet = NewsOutlet(id=5, name='fox', country="australia")
+    db.session.add(outlet)
+    db.session.commit()
+    new_article = Article(
+        title="Dummy Article",
+        content="The quick brown fox jumps over the lazy dog",
+        url="https://happybirthday.com.au",
+        hash="4",
+        news_outlet=5,
+        status="scraped",
+    )
+    db.session.add(new_article)
+    db.session.commit()
+
+def get_user(username):
+    with global_engine.connect() as conn:
+        query = text(   "SELECT u.id, u.password " \
+                        "FROM users u " \
+                        "WHERE u.username = :username")
+        print(query)
+        exe = conn.execute(query, {"username": username})
+        result = None
+        try:
+            result = exe.one()
+        except:
+            return None
+        result = {
+            "id": result[0],
+            "password_hash": result[1]
+        }
+        return result
+    return None
+
+def get_users():
+    with global_engine.connect() as conn:
+        query = text(   "select * from users")
+        print(query)
+        exe = conn.execute(query)
+        result = exe.fetchall()
+    return result
+        
+
+def add_user(username, password_hash):
+    with global_engine.connect() as conn:
+        query = text(   "INSERT INTO users (username, password) " \
+                        "VALUES (:username, :password_hash) " \
+                        "RETURNING id")
+        print(query)
+        exe = conn.execute(query, {"username": username, "password_hash": password_hash})
+        conn.commit()
+        result = exe.one()
+        result = {
+            "id": result[0]
+        }
+        return result
+    return None
+
+def add_bookmark(user_id, article_id):
+    with global_engine.connect() as conn:
+        query = text(   "INSERT INTO bookmarks " \
+                        "VALUES (:user_id, : :article_id)")
+        conn.execute(query, {"user_id": user_id, "article_id": article_id})
+        conn.commit()
+        return True
+    return False
+
+def del_bookmark(user_id, article_id):
+    with global_engine.connect() as conn:
+        query = text(   "DELETE FROM bookmarks " \
+                        "WHERE user_id = :user_id AND article_id = :article_id")
+        conn.execute(query, {"user_id": user_id, "article_id": article_id})
+        conn.commit()
+        return True
+    return False
+
+def get_user_bookmarks(user_id):
+    with global_engine.connect() as conn:
+        query = text(   "SELECT article_id " \
+                        "FROM")
+
+def check_bookmark(article_id):
+    pass
