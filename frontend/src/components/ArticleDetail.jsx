@@ -1,4 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
+import { Bookmark } from "lucide-react";
+import { useNavigate } from "react-router";
+import axios from "axios";
 import ScoreBadge from "./ScoreBadge";
 import ScoreBreakdown from "./ScoreBreakdown";
 
@@ -8,6 +11,7 @@ const ENTITY_TYPE_CLASS = {
   GPE:    "entity--gpe",
   DATE:   "entity--date",
 };
+const API_BASE = "http://localhost:5000";
 
 // Strips markdown syntax and returns plain text.
 const stripMarkdown = (text) => {
@@ -48,7 +52,8 @@ const stripMarkdown = (text) => {
     .trim();
 };
 
-const ArticleDetail = ({ article }) => {
+const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange }) => {
+  const [bookmarked, setBookmarked] = useState(initialBookmarked);
   const [showBreakdown, setShowBreakdown] = React.useState(false);
   const [showHighlights, setShowHighlights] = React.useState(false);
 
@@ -151,6 +156,22 @@ const ArticleDetail = ({ article }) => {
     });
   };
 
+  const handleBookmark = async (e) => {
+    e.stopPropagation();
+    const token = localStorage.getItem("token");
+    const next = !bookmarked;
+    try {
+      await axios.put(`${API_BASE}/articles/${article.id}/bookmark`, null, {
+        params: { on: next },
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setBookmarked(next);
+      onBookmarkChange?.(article.id, next);
+    } catch (err) {
+      console.error("Bookmark failed", err);
+    }
+  };
+
   const renderContentWithHighlights = () => {
     if (!article?.content) return <em>No content available.</em>;
 
@@ -185,19 +206,19 @@ const ArticleDetail = ({ article }) => {
             {showHighlights && (
               <div className="article-detail__meta_tags">
                 <div className="article-detail__tag-row">
-                  <a className="article-detail__sentence--positive">Overtly Positive</a>
+                  <p className="article-detail__sentence--positive">Overtly Positive</p>
                   <span className="article-detail__tag-note"> - (Top 2)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <a className="article-detail__sentence--negative">Overtly Negative</a>
+                  <p className="article-detail__sentence--negative">Overtly Negative</p>
                   <span className="article-detail__tag-note"> - (Top 2)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <a className="article-detail__sentence--emotion">Emotionally Charged</a>
+                  <p className="article-detail__sentence--emotion">Emotionally Charged</p>
                   <span className="article-detail__tag-note"> - (Top 2 per emotion)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <a className="article-detail__sentence--entity">Explicit Sources</a>
+                  <p className="article-detail__sentence--entity">Explicit Sources</p>
                   <span className="article-detail__tag-note"> - (All)</span>
                 </div>
               </div>
@@ -205,6 +226,13 @@ const ArticleDetail = ({ article }) => {
           </div>
           <div className="article-detail__score">
             <ScoreBadge score={article.score.score} size="lg" />
+            <button
+              className={`bookmark-btn${bookmarked ? " bookmark-btn--active" : ""}`}
+              onClick={handleBookmark}
+              title={bookmarked ? "Remove bookmark" : "Save article"}
+            >
+              <Bookmark size={16} fill={bookmarked ? "currentColor" : "none"} />
+            </button>
             <button
               className={`breakdown-toggle-btn ${showHighlights ? "breakdown-toggle-btn--active" : ""}`}
               onClick={() => setShowHighlights((v) => !v)}
