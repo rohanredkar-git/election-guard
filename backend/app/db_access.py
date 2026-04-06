@@ -133,7 +133,8 @@ def add_user(username, password_hash):
 def add_bookmark(user_id, article_id):
     with global_engine.connect() as conn:
         query = text(   "INSERT INTO bookmarks " \
-                        "VALUES (:user_id, : :article_id)")
+                        "VALUES (:user_id, :article_id)")
+        print(query)
         conn.execute(query, {"user_id": user_id, "article_id": article_id})
         conn.commit()
         return True
@@ -141,17 +142,33 @@ def add_bookmark(user_id, article_id):
 
 def del_bookmark(user_id, article_id):
     with global_engine.connect() as conn:
-        query = text(   "DELETE FROM bookmarks " \
-                        "WHERE user_id = :user_id AND article_id = :article_id")
+        query = text(   "DELETE FROM bookmarks b " \
+                        "WHERE b.user = :user_id AND b.article = :article_id")
         conn.execute(query, {"user_id": user_id, "article_id": article_id})
         conn.commit()
         return True
     return False
 
-def get_user_bookmarks(user_id):
+def get_bookmarks(user_id):
     with global_engine.connect() as conn:
-        query = text(   "SELECT article_id " \
-                        "FROM")
+        query = text(   "SELECT b.article, a.title, a.topic, o.name, 0 " \
+                        "FROM bookmarks b " \
+                        "JOIN articles a ON b.article = a.id " \
+                        "JOIN news_outlets o ON a.news_outlet = o.id " \
+                        "WHERE b.user = :user_id")
+        exe = conn.execute(query, {"user_id": user_id})
+        result = []
+        for row in exe:
+            result.append({
+                "id": row[0],
+                "title": row[1],
+                "topic": row[2],
+                "news_outlet": row[3],
+                "score": row[4]
+            })
+        return result
+    return None
+
 
 def check_bookmark(article_id):
     pass

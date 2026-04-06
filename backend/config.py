@@ -15,3 +15,5 @@ class Config:
     CELERY_RESULT_BACKEND = os.getenv(
         "CELERY_RESULT_BACKEND", "redis://localhost:6379/0"
     )
+    # TODO - move to environment variable file
+    JWT_SECRET_KEY = "my_super_secure_secret_key12345"
