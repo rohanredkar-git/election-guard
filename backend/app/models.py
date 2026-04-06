@@ -32,3 +32,16 @@ class ModelOutput(db.Model):
     article = db.Column(db.Integer, db.ForeignKey("articles.id"))
     model_slug = db.Column(db.String(100))
     outputs = db.Column(db.JSON)
+
+class User(db.Model):
+    __tablename__ = "users"
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(50), unique=True)
+    password = db.Column(db.String(60))
+
+class Bookmark(db.Model):
+    __tablename__ = "bookmarks"
+
+    user = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+    article = db.Column(db.Integer, db.ForeignKey("articles.id"), primary_key=True)
