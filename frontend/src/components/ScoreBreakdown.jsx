@@ -73,7 +73,7 @@ const ScoreBreakdown = ({ outputs }) => {
         </Section>
       )}
 
-      {evidence?.entities && Object.keys(evidence.entities).length > 0 && (
+      {/* {evidence?.entities && Object.keys(evidence.entities).length > 0 && (
         <Section title="[3] Entity Model">
           {Object.entries(evidence.entities).map(([type, items]) =>
             items && items.length > 0 ? (
@@ -83,6 +83,11 @@ const ScoreBreakdown = ({ outputs }) => {
               </div>
             ) : null
           )}
+        </Section>
+      )} */}
+      {evidence?.entities && Object.keys(evidence.entities).length > 0 && (
+        <Section title="[3] Entity Model">
+          <TagList items={Object.keys(evidence.entities).map((k) => k.charAt(0).toUpperCase() + k.slice(1))} />
         </Section>
       )}
 

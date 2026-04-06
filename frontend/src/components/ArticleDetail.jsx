@@ -76,15 +76,29 @@ const ArticleDetail = ({ article }) => {
     })
   );
 
+  // const entitiesData = article?.score?.evidence?.entities || {};
+  // const entityList = Object.entries(entitiesData).flatMap(([type, arr]) =>
+  //   Array.isArray(arr)
+  //     ? arr.map((text) => ({
+  //         text,
+  //         typeClass: ENTITY_TYPE_CLASS[type] || "entity--other",
+  //       }))
+  //     : []
+  // );
+  // const entitiesData = article?.score?.evidence?.entities || [];
+  // const entityList = entitiesData.map((text) => ({
+  //   text,
+  //   typeClass: "entity--other",
+  // }));
   const entitiesData = article?.score?.evidence?.entities || {};
-  const entityList = Object.entries(entitiesData).flatMap(([type, arr]) =>
-    Array.isArray(arr)
-      ? arr.map((text) => ({
-          text,
-          typeClass: ENTITY_TYPE_CLASS[type] || "entity--other",
-        }))
-      : []
-  );
+  const entityList = Object.entries(entitiesData).map(([text, sentences]) => ({
+    text,
+    typeClass: "entity--other",
+    sentenceSet: new Set(
+      (Array.isArray(sentences) ? sentences : Object.keys(sentences))
+        .map((s) => s.trim().toLowerCase())
+    ),
+  }));
 
   const getSentenceClass = (sentence) => {
     if (!showHighlights) return "article-detail__sentence";
@@ -100,10 +114,31 @@ const ArticleDetail = ({ article }) => {
     return classes.join(" ");
   };
 
+  // const splitByEntities = (sentence) => {
+  //   if (!entityList.length) return [sentence];
+
+  //   const sorted = [...entityList].sort((a, b) => b.text.length - a.text.length);
+  //   const pattern = sorted
+  //     .map((e) => e.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  //     .join("|");
+  //   const regex = new RegExp(`(${pattern})`, "gi");
+  //   const parts = sentence.split(regex);
+
+  //   return parts.map((part) => {
+  //     const match = sorted.find(
+  //       (e) => e.text.toLowerCase() === part.toLowerCase()
+  //     );
+  //     return match ? { text: part, typeClass: match.typeClass } : part;
+  //   });
+  // };
   const splitByEntities = (sentence) => {
     if (!entityList.length) return [sentence];
 
-    const sorted = [...entityList].sort((a, b) => b.text.length - a.text.length);
+    const sentenceKey = sentence.trim().toLowerCase();
+    const relevantEntities = entityList.filter((e) => e.sentenceSet.has(sentenceKey));
+    if (!relevantEntities.length) return [sentence];
+
+    const sorted = [...relevantEntities].sort((a, b) => b.text.length - a.text.length);
     const pattern = sorted
       .map((e) => e.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
       .join("|");
@@ -111,9 +146,7 @@ const ArticleDetail = ({ article }) => {
     const parts = sentence.split(regex);
 
     return parts.map((part) => {
-      const match = sorted.find(
-        (e) => e.text.toLowerCase() === part.toLowerCase()
-      );
+      const match = sorted.find((e) => e.text.toLowerCase() === part.toLowerCase());
       return match ? { text: part, typeClass: match.typeClass } : part;
     });
   };
@@ -164,7 +197,7 @@ const ArticleDetail = ({ article }) => {
                   <span className="article-detail__tag-note"> - (Top 2 per emotion)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <a className="article-detail__sentence--entity">Explicit Information</a>
+                  <a className="article-detail__sentence--entity">Explicit Sources</a>
                   <span className="article-detail__tag-note"> - (All)</span>
                 </div>
               </div>

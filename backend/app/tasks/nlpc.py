@@ -99,7 +99,7 @@ def measure_source_density(clean_content: str) -> dict:
 
     if n_sentences == 0:
         return {"score": 0, "signals": {}}
-
+    attribution_evidence = {}
     attributed_sources: set[str] = set()
     sentences_with_quotes: int = 0
     sentences_with_attribution: int = 0
@@ -120,6 +120,10 @@ def measure_source_density(clean_content: str) -> dict:
                                 and ent.start <= child.i < ent.end
                             ):
                                 attributed_sources.add(ent.text.lower())
+                                if ent.text.lower() not in attribution_evidence:
+                                    attribution_evidence[ent.text.lower()] = [sent_text]
+                                else:
+                                    attribution_evidence[ent.text.lower()].append(sent_text)
                                 has_attribution = True
 
         # Signal 2: phrase-based — "according to [entity]"
@@ -131,18 +135,24 @@ def measure_source_density(clean_content: str) -> dict:
                     and 0 <= (ent.start_char - phrase_end_char) < 60
                 ):
                     attributed_sources.add(ent.text.lower())
+                    if ent.text.lower() not in attribution_evidence:
+                        attribution_evidence[ent.text.lower()] = {sent_text}
+                    else:
+                        attribution_evidence[ent.text.lower()].add(sent_text)
                     has_attribution = True
 
         if has_attribution:
             sentences_with_attribution += 1
 
         # Signal 3: sentence contains a direct quote
-            if any(c in sent_text for c in ('"', '\u201c', '\u201d')):
-                sentences_with_quotes += 1
+            # if any(c in sent_text for c in ('"', '\u201c', '\u201d')):
+            #     sentences_with_quotes += 1
+        if _has_real_quote(sent_text):
+            sentences_with_quotes += 1
 
     n_unique_sources = len(attributed_sources)
-    attribution_rate = sentences_with_attribution / n_sentences
-    quote_rate = sentences_with_quotes / n_sentences
+    attribution_rate = min(1,((sentences_with_attribution / n_sentences) / 0.25))
+    quote_rate = min(1,((sentences_with_quotes / n_sentences) / 0.1))
 
     # Keep signals separate
     signals = {
@@ -150,7 +160,7 @@ def measure_source_density(clean_content: str) -> dict:
         "attribution_rate": round(attribution_rate, 3),   # % sentences with a detected source
         "quote_rate": round(quote_rate, 3),               # % sentences with a direct quote
         "n_sentences": n_sentences,
-        "sources": sorted(attributed_sources),
+        "sources": attribution_evidence,
     }
 
     raw = (attribution_rate * 0.6) + (quote_rate * 0.3) + (
@@ -195,7 +205,15 @@ _TOPIC_LABELS = [
     "unverified rumor",
 ]
 _ENTITY_BLACKLIST = {"content", "reuters", "media", "abc news", "aap"}
+_QUOTE_PATTERN = re.compile(r'["\u201c](.+?)["\u201d]')
+_MIN_QUOTE_WORDS = 4  # tune this against your corpus
 
+def _has_real_quote(sent_text: str) -> bool:
+    for match in _QUOTE_PATTERN.finditer(sent_text):
+        quoted = match.group(1).strip()
+        if len(quoted.split()) >= _MIN_QUOTE_WORDS:
+            return True
+    return False
 
 def _clean_text(text):
     for pattern in _NOISE_PATTERNS:

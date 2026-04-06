@@ -148,7 +148,7 @@ def measure_source_density(clean_content: str) -> dict:
 
     if n_sentences == 0:
         return {"score": 0, "signals": {}}
-
+    attribution_evidence = {}
     attributed_sources: set[str] = set()
     sentences_with_quotes: int = 0
     sentences_with_attribution: int = 0
@@ -169,6 +169,10 @@ def measure_source_density(clean_content: str) -> dict:
                                 and ent.start <= child.i < ent.end
                             ):
                                 attributed_sources.add(ent.text.lower())
+                                if ent.text.lower() not in attribution_evidence:
+                                    attribution_evidence[ent.text.lower()] = {sent_text}
+                                else:
+                                    attribution_evidence[ent.text.lower()].add(sent_text)
                                 has_attribution = True
 
         # Signal 2: phrase-based — "according to [entity]"
@@ -180,6 +184,10 @@ def measure_source_density(clean_content: str) -> dict:
                     and 0 <= (ent.start_char - phrase_end_char) < 60
                 ):
                     attributed_sources.add(ent.text.lower())
+                    if ent.text.lower() not in attribution_evidence:
+                        attribution_evidence[ent.text.lower()] = {sent_text}
+                    else:
+                        attribution_evidence[ent.text.lower()].add(sent_text)
                     has_attribution = True
 
         if has_attribution:
@@ -194,14 +202,15 @@ def measure_source_density(clean_content: str) -> dict:
     n_unique_sources = len(attributed_sources)
     attribution_rate = min(1,((sentences_with_attribution / n_sentences) / 0.25))
     quote_rate = min(1,((sentences_with_quotes / n_sentences) / 0.1))
-
+    for key in attribution_evidence.keys():
+        attribution_evidence[key] = list(attribution_evidence[key])
     # Keep signals separate
     signals = {
         "unique_attributed_sources": n_unique_sources,
         "attribution_rate": round(attribution_rate, 3),   # % sentences with a detected source
         "quote_rate": round(quote_rate, 3),               # % sentences with a direct quote
         "n_sentences": n_sentences,
-        "sources": sorted(attributed_sources),
+        "sources": attribution_evidence,
     }
 
     raw = (attribution_rate * 0.6) + (quote_rate * 0.3) + (
