@@ -42,6 +42,7 @@ pip install -r requirements.txt
 ---
 
 ## 3. Start Database & Redis
+
 Make sure to run from root directory
 
 ```bash
@@ -76,4 +77,11 @@ celery -A celery_worker.celery_app worker --loglevel=info -Q ingestion,nlp
 
 ```bash
 celery -A celery_worker.celery_app beat --loglevel=info
+```
+
+### Manually triggering the ingestion pipeline for testing purposes
+
+```bash
+cd backend
+celery -A celery_worker.celery_app call app.tasks.ingest.ingest_data
 ```
