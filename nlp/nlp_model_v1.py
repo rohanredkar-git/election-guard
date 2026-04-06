@@ -181,3 +181,60 @@ def get_full_analysis(title, content):
         "signals": list(set(detected_features)),
         "cleaned_preview": clean_content[:150] + "..."
     }
+
+# Batch Process Execution
+input_file = 'politics_23_dataset.json'
+output_file = 'audit_report_detailed.json'
+from merged_model import get_merged_analysis
+if os.path.exists(input_file):
+    with open(input_file, 'r', encoding='utf-8') as f:
+        articles = json.load(f)
+
+    print(f"\n[Batch Mode] Found {len(articles)} articles. Starting Analysis...\n")
+    batch_results = []
+
+    for idx, article in enumerate(articles, 1):
+        title = article.get('title', 'No Title')
+        content = article.get('content', '')
+        result = get_merged_analysis(title, content)
+        #result = get_full_analysis(title, content)
+        batch_results.append(result)
+
+        # print all score of each model
+        print("-" * 60)
+        print(f"ARTICLE {idx}/{len(articles)}: {title[:60]}...")
+        print(f"URL: {article.get('url', '')[:60]}")
+        print(f"FINAL VULNERABILITY SCORE: {result['score']} | RISK: {result['risk']}")
+        print("-" * 60)
+        
+        print(f"[CLEANED TEXT]: {result['cleaned_preview']}")
+        
+        print("\n[1] Emotional Model (EIN Path):")
+        for emo, prob in result['evidence']['emotions'].items():
+            print(f" - {emo:<15}: {prob}")
+            
+        print("\n[2] Topic Model (Intent Check):")
+        for t, p in result['evidence']['topics'].items():
+            print(f" - {t:<20}: {p}")
+            
+        print("\n[3] Entity Model (Source Density):")
+        for etype, names in result['evidence']['entities'].items():
+            if names: print(f" - {etype:<10}: {', '.join(names)}")
+            
+        print("\n[4] Linguistic Markers (Problematic Keywords):")
+        for cat, words in result['evidence']['linguistic'].items():
+            print(f" - {cat:<15}: {', '.join(words)}")
+            
+        if result['signals']:
+            print("\n[5] Detected Signals:")
+            for sig in result['signals']: print(f" * {sig}")
+        
+        print("\n" + "="*60 + "\n")
+
+    # save to JSON
+    with open(output_file, 'w', encoding='utf-8') as f:
+        json.dump(batch_results, f, ensure_ascii=False, indent=4)
+        
+    print(f"Audit Complete! Detailed report saved to {output_file}")
+else:
+    print(f"Error: {input_file} not found. Please run the scraper first.")
