@@ -22,6 +22,7 @@ const useArticles = () => {
   us: "United States",
   au: "Australia",
   ca: "Canada",
+  sg: "Singapore"
   };
 
   useEffect(() => {
