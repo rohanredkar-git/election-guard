@@ -3,10 +3,17 @@ import logging
 import warnings
 import spacy
 from collections import defaultdict
-from transformers import pipeline, AutoModelForSequenceClassification, AutoTokenizer, AutoConfig, TextClassificationPipeline
+from transformers import (
+    pipeline,
+    AutoModelForSequenceClassification,
+    AutoTokenizer,
+    AutoConfig,
+    TextClassificationPipeline,
+)
 # from celery import shared_task
 # from app import db
 # from app.models import Article, ModelOutput
+
 # import json
 # import os
 
@@ -25,8 +32,8 @@ pipe = TextClassificationPipeline(
     tokenizer=tokenizer,
     return_all_scores=True,
     task="sentiment_analysis",
-    device=-1,               # use -1 for CPU, 0 for first GPU
-    function_to_apply="none"  # important: skips softmax since this is a regressor
+    device=-1,  # use -1 for CPU, 0 for first GPU
+    function_to_apply="none",  # important: skips softmax since this is a regressor
 )
 
 
@@ -36,36 +43,122 @@ def normalize_score(score: float) -> dict:
     direction = "Positive" if score >= 2.5 else "Negative"
     return {"intensity": round(intensity, 1), "direction": direction}
 
+
 _topic_mod = pipeline("zero-shot-classification", model="facebook/bart-large-mnli")
 _nlp = spacy.load("en_core_web_sm")
 _emotion_analyzer = pipeline(
     "text-classification", model="SamLowe/roberta-base-go_emotions", top_k=None
 )
 
+
 def analyze_emotions(sentences: list[str], top_n_emotions: int = 3):
     results = _emotion_analyzer(sentences)
     emotion_totals = defaultdict(float)
     for scores in results:
         for e in scores:
-            if e["label"] == 'neutral':
+            if e["label"] == "neutral":
                 continue
             emotion_totals[e["label"]] += e["score"]
-    
-    top_emotions = sorted(emotion_totals, key=emotion_totals.get, reverse=True)[:top_n_emotions]
+
+    top_emotions = sorted(emotion_totals, key=emotion_totals.get, reverse=True)[
+        :top_n_emotions
+    ]
     output = {}
     for emotion in top_emotions:
         sentence_scores = []
         for sentence, scores in zip(sentences, results):
             score = next(e["score"] for e in scores if e["label"] == emotion)
             sentence_scores.append((sentence, score))
-        
+
         sentence_scores.sort(key=lambda x: x[1], reverse=True)
-        output[emotion] = (int((emotion_totals[emotion]/len(sentences))*100), sentence_scores[:2])
-    
+        output[emotion] = (
+            int((emotion_totals[emotion] / len(sentences)) * 100),
+            sentence_scores[:2],
+        )
+
     return output
 
+_ATTRIBUTION_VERBS = {
+    "say", "tell", "claim", "state", "confirm", "explain",
+    "argue", "note", "add", "report", "announce", "write",
+    "warn", "suggest", "indicate", "stress", "emphasise",
+    "deny", "allege", "reveal", "disclose"
+}
 
+_ATTRIBUTION_PHRASE = re.compile(
+    r'\baccording to\b|\bper\b(?=\s+[A-Z])|\bcited by\b',
+    re.IGNORECASE
+)
 
+_SOURCE_ENTITY_TYPES = {"PERSON", "ORG"}
+
+def measure_source_density(clean_content: str) -> dict:
+    doc = _nlp(clean_content)
+    sentences = list(doc.sents)
+    n_sentences = len(sentences)
+
+    if n_sentences == 0:
+        return {"score": 0, "signals": {}}
+
+    attributed_sources: set[str] = set()
+    sentences_with_quotes: int = 0
+    sentences_with_attribution: int = 0
+
+    for sent in sentences:
+        sent_text = sent.text
+
+        has_attribution = False
+
+        # Signal 1: dependency-based — entity is subject of an attribution verb
+        for token in sent:
+            if token.lemma_.lower() in _ATTRIBUTION_VERBS:
+                for child in token.children:
+                    if child.dep_ in ("nsubj", "nsubjpass"):
+                        for ent in sent.ents:
+                            if (
+                                ent.label_ in _SOURCE_ENTITY_TYPES
+                                and ent.start <= child.i < ent.end
+                            ):
+                                attributed_sources.add(ent.text.lower())
+                                has_attribution = True
+
+        # Signal 2: phrase-based — "according to [entity]"
+        for match in _ATTRIBUTION_PHRASE.finditer(sent_text):
+            phrase_end_char = sent.start_char + match.end()
+            for ent in sent.ents:
+                if (
+                    ent.label_ in _SOURCE_ENTITY_TYPES
+                    and 0 <= (ent.start_char - phrase_end_char) < 60
+                ):
+                    attributed_sources.add(ent.text.lower())
+                    has_attribution = True
+
+        if has_attribution:
+            sentences_with_attribution += 1
+
+        # Signal 3: sentence contains a direct quote
+            if any(c in sent_text for c in ('"', '\u201c', '\u201d')):
+                sentences_with_quotes += 1
+
+    n_unique_sources = len(attributed_sources)
+    attribution_rate = sentences_with_attribution / n_sentences
+    quote_rate = sentences_with_quotes / n_sentences
+
+    # Keep signals separate
+    signals = {
+        "unique_attributed_sources": n_unique_sources,
+        "attribution_rate": round(attribution_rate, 3),   # % sentences with a detected source
+        "quote_rate": round(quote_rate, 3),               # % sentences with a direct quote
+        "n_sentences": n_sentences,
+        "sources": sorted(attributed_sources),
+    }
+
+    raw = (attribution_rate * 0.6) + (quote_rate * 0.3) + (
+        min(n_unique_sources, 5) / 5 * 0.1  # cap unique source bonus at 5
+    )
+    signals["score"] = 100 - round(min(raw * 100, 100), 1)
+
+    return signals
 # logging.info("NLP models loaded.")
 
 _NOISE_PATTERNS = [
@@ -119,7 +212,7 @@ def _analyze_linguistic_markers(text):
             found[category] = matched
     markers = _LINGUISTIC_MARKERS
 
-    sentences = re.split(r'(?<=[.!?])\s+', text)
+    sentences = re.split(r"(?<=[.!?])\s+", text)
     sentence_results = []
     all_terms = []
 
@@ -134,10 +227,7 @@ def _analyze_linguistic_markers(text):
         for category, words in markers.items():
             for word in words:
                 if word in sentence_lower:
-                    found_terms.append({
-                        "term": word,
-                        "category": category
-                    })
+                    found_terms.append({"term": word, "category": category})
 
         if found_terms:
             risk_score = len(found_terms) * 20
@@ -151,12 +241,14 @@ def _analyze_linguistic_markers(text):
             else:
                 risk_level = "Low"
 
-            sentence_results.append({
-                "sentence": sentence,
-                "risk_score": risk_score,
-                "risk_level": risk_level,
-                "problematic_terms": found_terms
-            })
+            sentence_results.append(
+                {
+                    "sentence": sentence,
+                    "risk_score": risk_score,
+                    "risk_level": risk_level,
+                    "problematic_terms": found_terms,
+                }
+            )
 
             for item in found_terms:
                 all_terms.append(item)
@@ -171,24 +263,32 @@ def _analyze_linguistic_markers(text):
 
     sentence_results.sort(key=lambda x: x["risk_score"], reverse=True)
 
-    return {
-        "sentence_results": sentence_results[:3],
-        "vulnerability_words": found
-    }
+    return {"sentence_results": sentence_results[:3], "vulnerability_words": found}
 
 
 def _analyze(title, content):
     clean_content = _clean_text(content)
-    high_risk_sentences_sent = {'Positive':[], 'Negative':[]}
-    sentences = re.split(r'(?<=[.!?])\s+', clean_content)
+    high_risk_sentences_sent = {"Positive": [], "Negative": []}
+    sentences = re.split(r"(?<=[.!?])\s+", clean_content)
     sent_results = pipe(sentences)
     # for idx, result in enumerate(sent_results):
     #     score = result["score"]
     #     norm = normalize_score(score)
-    #     if norm['intensity'] >= 75:
-    #         high_risk_sentences_sent[norm['direction']].append(sentences[idx])
-    # sent_score = int(((min(100,1.25*(len(high_risk_sentences_sent["Positive"])+len(high_risk_sentences_sent["Negative"]))))/len(sentences))*100)
-    # # Emotional / sentiment
+    #     if norm["intensity"] >= 85:
+    #         high_risk_sentences_sent[norm["direction"]].append(sentences[idx])
+    # sent_score = int(
+    #     (
+    #         (
+    #             min(
+    #                 100,
+    #                 1.25 * len(high_risk_sentences_sent["Positive"])
+    #                 + len(high_risk_sentences_sent["Negative"]),
+    #             )
+    #         )
+    #         / len(sentences)
+    #     )
+    #     * 100
+    # )
     scored = []
     for idx, result in enumerate(sent_results):
         score = result["score"]
@@ -213,43 +313,51 @@ def _analyze(title, content):
         'Positive': [s[0] for s in positives[:2]],
         'Negative': [s[0] for s in negatives[:2]],
     }
+    # Emotional / sentiment
     emotions = analyze_emotions(sentences)
     emo_score = 0
     for emoti in emotions.keys():
-        if emoti in {'surprise','realization','love','disgust','fear','admiration','anger','admiration','nervousness','grief'}:
-            emo_score += 1*emotions[emoti][0]*0.33
+        if emoti in {
+            "surprise",
+            "realization",
+            "love",
+            "disgust",
+            "fear",
+            "admiration",
+            "anger",
+            "admiration",
+            "nervousness",
+            "grief",
+        }:
+            emo_score += 1 * emotions[emoti][0] * 0.33
         # elif emoti in {'annoyance','approval','confusion','desire','disappointment','disapproval','embarassment','excitement'}:
-        else:    
-            emo_score += 0.5*emotions[emoti][0]*0.33
+        else:
+            emo_score += 0.5 * emotions[emoti][0] * 0.33
 
-    doc = _nlp(clean_content)
-    entity_evidence = {"PERSON": [], "ORG": [], "GPE": [], "DATE": []}
-    for ent in doc.ents:
-        if (
-            ent.label_ in entity_evidence
-            and ent.text.lower() not in _ENTITY_BLACKLIST
-            and len(ent.text) > 2
-        ):
-            entity_evidence[ent.label_].append(ent.text)
-    for k in entity_evidence:
-        entity_evidence[k] = list(set(entity_evidence[k]))
-    all_ents = [item for sublist in entity_evidence.values() for item in sublist]
-    word_count = len(clean_content.split())
-    density = (len(set(all_ents)) / word_count) * 100 if word_count > 0 else 0
-    attr_score = max(0, 100 - (density * 15))
+    # doc = _nlp(clean_content)
+    # entity_evidence = {"PERSON": [], "ORG": [], "GPE": [], "DATE": []}
+    # for ent in doc.ents:
+    #     if (
+    #         ent.label_ in entity_evidence
+    #         and ent.text.lower() not in _ENTITY_BLACKLIST
+    #         and len(ent.text) > 2
+    #     ):
+    #         entity_evidence[ent.label_].append(ent.text)
+    # for k in entity_evidence:
+    #     entity_evidence[k] = list(set(entity_evidence[k]))
+    # all_ents = [item for sublist in entity_evidence.values() for item in sublist]
+    # word_count = len(clean_content.split())
+    # density = (len(set(all_ents)) / word_count) * 100 if word_count > 0 else 0
+    # attr_score = max(0, 100 - (density * 15))
+    attr_details = measure_source_density(clean_content)
+    attr_score = attr_details["score"]
 
     # Topic intent
     topic_res = _topic_mod(clean_content, _TOPIC_LABELS)
-    print(topic_res)
     topic_evidence = {
         l: round(s * 100) for l, s in zip(topic_res["labels"], topic_res["scores"])
     }
-    top_label = topic_res["labels"][0]
-    topic_score = (
-        topic_res["scores"][0] * 100
-        if top_label in ["conspiracy theory", "unverified rumor"]
-        else 20
-    )
+    # top_label = topic_res["labels"][0]
     topic_score = 0
     if topic_res["labels"][0] in ["conspiracy theory", "unverified rumor"]:
         topic_score += 15
@@ -277,8 +385,21 @@ def _analyze(title, content):
         + (topic_score * 0.20)
         + (style_score * 0.05)
     )
+    if sent_score > 60:
+        total_vulnerability += 5
+    if emo_score > 60:
+        total_vulnerability += 5
+    if attr_score > 60:
+        total_vulnerability += 5
+    if topic_score > 60:
+        total_vulnerability += 5
+    if style_score > 60:
+        total_vulnerability += 5
 
-    return {
+    total_vulnerability = min(100, total_vulnerability)
+    
+    #return attr_details["sources"]
+    return (attr_details["sources"],{
         "score": round(total_vulnerability, 2),
         "risk": (
             "High"
@@ -296,14 +417,14 @@ def _analyze(title, content):
             "sentiment": sent_results,
             "emotions": emotions,
             "topics": topic_evidence,
-            "entities": entity_evidence,
+            "entities": attr_details["sources"],
             "linguistic": vulnerability_words,
         },
         "linguistic": {
             "high_risk_sentiment_sentences": high_risk_sentences_sent,
-            "high_risk_sentences": high_risk_sentences
-        }
-    }
+            "high_risk_sentences": high_risk_sentences,
+        },
+    })
 
 
 # @shared_task(queue="nlp")
@@ -333,4 +454,4 @@ aeticleecont = 'The Slovenian government has alleged that Israeli intelligence f
 artiilow = 'The EC on Tuesday ordered the transfer and posting of several officials, including IAS and IPS officers in Kerala as part of the poll preparedness for the April 9 Assembly elections. In a communication addressed to the Chief Secretary of the state, the Election Commission of India said it had reviewed the election preparedness and directed immediate implementation of the reshuffle. According to the order, Narayanan (IPS-2011) has been posted as district police chief, Kozhikode, while Thomson Jose (IPS-2009) will serve as Deputy Inspector General of Police, Thrissur Range. Inbasekhar (IAS-2015) has been appointed as District Collector-cum-District Election Officer, Alappuzha. Vandana S (KAS) will take charge as Revenue Divisional Officer, Thaliparamba-cum-Returning Officer for Irikkur in Kannur district, and Sachin Krishna (KAS) as District Registrar General, Kannur-cum-Returning Officer for Dharmadam in the same district. The Commission directed that the transfers be effected with immediate effect and asked the state government to submit a compliance report on the joining of the officers by 11 AM on March 18. It also said that officers who have been transferred out should not be posted in any election-related assignments till the completion of the poll process. _Except for the headline, this story has not been edited by The Telegraph Online staff and has been published from a syndicated feed.'
 artihigh = 'They are out to get you. Don\'t trust a single thing they say. Liars, all of them. Don\'t drink the water. Kill your neighbours. My mate told me they attacked him. Begin riots, I\'ve seen them already start around us. Riots are happening, you need to join and kill the leaders'
 articlecont = 'To the editor: It’s about trust, I think. As we consider our choices for village government in our next election, whom do we trust? Some time ago, our mayor was accused of being involved in a physical altercation with our previous village manager. Having read reports in this newspaper about the event and subsequent investigation, I don’t believe the mayor is someone I can fully trust. I have been dismayed at the opacity of decision-making regarding the proposed Emergency Services Building on Petrova Ave. I absolutely agree that our emergency services personnel need more space and resources to do their critical work, but I do not trust that the proposed building is the best way to achieve this goal. So many questions have simply not been addressed, and Mark Wilson’s recent guest commentary in this paper raised many more questions about the process of securing the contractor. All along, it has appeared to me that some members of local government were committed to a previously-determined outcome regardless of environmental impacts, resident concerns, or the future consequences to taxpayers. One promising alternative might be the New York National Guard building, a massive facility already in place. I am heartened that potential use of that space is now being explored. Maybe it won’t work out. But until we investigate the option, we won’t know. Who can I trust to do the work required to make the best choices — not just for today, but for the future? I do not begrudge the taxes I pay as a village homeowner, but I want to be able to trust that people making decisions about the village’s future will be mindful of ramifications. That is why I plan to vote for Affordability, Civility, Transparency: Kelly Brunette, Dave Trudeau, and Jeremy Evans. I want to be able to trust my local government. Susan Nagle Olsen Saranac Lake'
-print(_analyze(articleetitle,aeticleecont))
+print(_analyze(articleetitle,artiilow))
