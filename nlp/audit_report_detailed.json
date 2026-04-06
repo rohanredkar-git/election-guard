@@ -1,0 +1,101 @@
+[
+    {
+        "score": "39.91%",
+        "risk": "Low",
+        "breakdown": {
+            "emotional": 15,
+            "integrity": 83.31,
+            "intent": 20,
+            "style": 15
+        },
+        "evidence": {
+            "emotions": {
+                "neutral": 90,
+                "approval": 11,
+                "realization": 3
+            },
+            "topics": {
+                "legitimate reporting": 84,
+                "political satire": 7,
+                "unverified rumor": 7,
+                "conspiracy theory": 2
+            },
+            "entities": {
+                "PERSON": [
+                    "Chris Bowen"
+                ],
+                "ORG": [
+                    "Ampol",
+                    "International Energy Agency"
+                ],
+                "GPE": [
+                    "Brisbane",
+                    "Australia"
+                ],
+                "DATE": [
+                    "a few years ago",
+                    "about two days'",
+                    "the next two months",
+                    "two months",
+                    "the next 60 days"
+                ]
+            },
+            "linguistic": {
+                "Exaggeration": [
+                    "every"
+                ]
+            }
+        },
+        "signals": [],
+        "cleaned_preview": "Fuel usually exported to countries with lower standards will be mixed into the Australian supply. The energy minister has relaxed fuel standards for t..."
+    },
+    {
+        "score": "36.62%",
+        "risk": "Low",
+        "breakdown": {
+            "emotional": 15,
+            "integrity": 73.91,
+            "intent": 20,
+            "style": 15
+        },
+        "evidence": {
+            "emotions": {
+                "neutral": 94,
+                "approval": 4,
+                "optimism": 2
+            },
+            "topics": {
+                "legitimate reporting": 91,
+                "political satire": 6,
+                "unverified rumor": 2,
+                "conspiracy theory": 1
+            },
+            "entities": {
+                "PERSON": [
+                    "Jim Chalmers"
+                ],
+                "ORG": [
+                    "ABC",
+                    "Bianca De Marchi/Dan Himbrechts",
+                    "Treasury",
+                    "the Reserve Bank",
+                    "RBA"
+                ],
+                "GPE": [],
+                "DATE": [
+                    "three months",
+                    "the days",
+                    "the June quarter of 2026",
+                    "Tuesday"
+                ]
+            },
+            "linguistic": {
+                "Exaggeration": [
+                    "every"
+                ]
+            }
+        },
+        "signals": [],
+        "cleaned_preview": "Markets expect a rate hike when the RBA board meets on Tuesday, and Jim Chalmers says the government is bracing for an inflation impact of the war. (A..."
+    }
+]

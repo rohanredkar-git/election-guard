@@ -10,8 +10,10 @@ def login():
     password = data.get('password')
     if username is None or password is None:
         return 'Invalid input', 400
-    result = {"token": login_user(username, password)}
-    return jsonify(result), 200
+    token = login_user(username, password)
+    if token is None:
+        return 'Invalid credentials', 401
+    return jsonify({"token": token}), 200
 
 @auth_bp.route('/register', methods=['POST'])
 def register():
@@ -20,6 +22,7 @@ def register():
     password = data.get('password')
     if username is None or password is None:
         return 'Invalid input', 400
-    result = register_user(username, password)
-    print(result)
-    return result, 200
+    token = register_user(username, password)
+    if token is None:
+        return 'Registration failed', 400
+    return jsonify({"token": token}), 200

@@ -1,3 +1,181 @@
+/* ─── LoginPage ─────────────────────────────────────────────────────────────── */
+
+.login-page {
+  min-height: 100vh;
+  background: linear-gradient(160deg, #0a1120 0%, #0f1f35 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.login-card {
+  background: rgba(30, 41, 59, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  border-radius: 14px;
+  padding: 2.5rem;
+  width: 100%;
+  max-width: 380px;
+}
+
+.login-card__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 1.75rem;
+}
+
+.login-card__title {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+
+.login-card__tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 1.75rem;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.login-card__tab {
+  flex: 1;
+  padding: 8px 0;
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.login-card__tab--active {
+  background: #3b82f6;
+  color: #fff;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.login-form__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-form__label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.login-form__input {
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 7px;
+  color: #f1f5f9;
+  font-size: 0.9rem;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.login-form__input:focus {
+  border-color: #3b82f6;
+}
+
+.login-form__error {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #f87171;
+}
+
+.login-form__submit {
+  margin-top: 0.25rem;
+  padding: 10px 0;
+  background: #3b82f6;
+  border: none;
+  border-radius: 7px;
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.login-form__submit:hover:not(:disabled) {
+  background: #2563eb;
+}
+
+.login-form__submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.login-card__switch {
+  margin: 1.25rem 0 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.login-card__switch-btn {
+  background: none;
+  border: none;
+  color: #3b82f6;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.login-card__switch-btn:hover {
+  text-decoration: underline;
+}
+
+/* ─── LogoutButton ──────────────────────────────────────────────────────────── */
+
+.saved-btn {
+  background: rgba(30, 41, 59, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 5px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.saved-btn:hover {
+  background: rgba(59, 130, 246, 0.15);
+  border-color: rgba(59, 130, 246, 0.4);
+  color: #60a5fa;
+}
+
+.logout-btn {
+  background: rgba(30, 41, 59, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 5px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.logout-btn:hover {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #f87171;
+}
+
 /* ─── Layout ───────────────────────────────────────────────────────────────── */
 
 .dashboard {
@@ -109,6 +287,16 @@
   top: 0;
   z-index: 100;
   gap: 16px;
+}
+
+.article-page__back {
+  padding: 1rem 2rem 0;
+}
+
+.navbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .navbar__left {
@@ -348,7 +536,31 @@
 
 .article-card__score {
   display: flex;
+  flex-direction: column;
   align-items: center;
+  gap: 10px;
+}
+
+.bookmark-btn {
+  background: none;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 6px;
+  color: #64748b;
+  cursor: pointer;
+  padding: 5px 7px;
+  display: flex;
+  align-items: center;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.bookmark-btn:hover {
+  color: #3b82f6;
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
+.bookmark-btn--active {
+  color: #3b82f6;
+  border-color: rgba(59, 130, 246, 0.4);
 }
 
 /* ─── ArticleDetail ────────────────────────────────────────────────────────── */

@@ -2,17 +2,18 @@ import jwt
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy import select
-, request
 from app.db_access import get_article
 from app.models import Article, ModelOutput, NewsOutlet
 from app.db import db
 from app.user import toggle_bookmark
 from config import Config
+
 article_bp = Blueprint("articles", __name__, url_prefix="/articles")
 
-article_bp = Blueprint('articles', __name__, url_prefix='/articles')
+article_bp = Blueprint("articles", __name__, url_prefix="/articles")
 
-@article_bp.route('/<int:article_id>', methods=['GET'])
+
+@article_bp.route("/<int:article_id>", methods=["GET"])
 def fetch_article(article_id):
     result = get_article(article_id)
     if result is None:
@@ -79,11 +80,12 @@ def list_articles():
     )
 
 
-@article_bp.route('/<int:article_id>/bookmark', methods=['PUT'])
+@article_bp.route("/<int:article_id>/bookmark", methods=["PUT"])
 def set_bookmark(article_id):
     turnon = request.args.get("on")
     if turnon is None:
         return "Invalid input", 400
+    turnon = turnon.lower() == "true"
     authorisation_header = request.headers.get("Authorization")
     if authorisation_header is None:
         return "Missing authorisation token", 401
