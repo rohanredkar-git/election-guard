@@ -21,17 +21,24 @@ const DashboardPage = () => {
     filterVersion, applyFilter,
     sort, setSort, COUNTRY_NAMES
   } = useArticles();
-
+  
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (token) {
-      axios.get(`${API_BASE}/user/bookmarks`, {
+    const syncBookmarks = async ()=>{
+      if(token){
+      try{
+      const res = await axios.get(`${API_BASE}/user/bookmarks`, {
         headers: { Authorization: `Bearer ${token}` },
-      }).then((res) => {
-        setBookmarkedIds(new Set(res.data.map((b) => b.id)));
-      }).catch(() => {});
-    }
-  }, []);
+      })
+      setBookmarkedIds(new Set(res.data.map((b)=>b.id)))
+    }catch(err){
+      console.log("load err")
+    }}
+      }
+
+    syncBookmarks();
+    },[])
+
 
   useEffect(() => {
     const getArticles = async () => {

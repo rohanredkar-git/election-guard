@@ -12,7 +12,23 @@ const ArticlePage = () => {
   const navigate = useNavigate();
   const [article, setArticle] = useState(null);
   const [error, setError] = useState(null);
+  const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    const syncBookmarks = async ()=>{
+      if(token){
+      try{
+      const res = await axios.get(`${API_BASE}/user/bookmarks`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      setBookmarkedIds(new Set(res.data.map((b)=>b.id)))
+    }catch(err){
+      console.log("load err")
+    }}
+      }
 
+    syncBookmarks();
+    },[])
   useEffect(() => {
     axios.get(`${API_BASE}/articles/${id}`)
       .then((res) => setArticle(res.data))
@@ -28,7 +44,13 @@ const ArticlePage = () => {
         </button>
       </div>
       {error && <p className="article-list__empty">{error}</p>}
-      {article && <ArticleDetail article={article} />}
+      {article && <ArticleDetail article={article}
+                      initialBookmarked={bookmarkedIds.has(article.id)}
+                      onBookmarkChange={(id, on) => setBookmarkedIds((prev) => {
+                        const next = new Set(prev);
+                        on ? next.add(id) : next.delete(id);
+                        return next;
+                      })} />}
     </div>
   );
 };

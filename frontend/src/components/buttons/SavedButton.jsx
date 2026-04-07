@@ -16,7 +16,7 @@ import { useNavigate } from "react-router";
 import { NavLink } from "react-router";
 
 const SavedButton = () => (
-  <NavLink className="saved-btn" to="/saved">
+  <NavLink className={({ isActive }) => isActive ? "saved-btn grayed-out" : "saved-btn"} to="/saved">
     Saved
   </NavLink>
 );

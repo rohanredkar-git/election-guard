@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Bookmark } from "lucide-react";
 import { useNavigate } from "react-router";
 import axios from "axios";
@@ -52,11 +52,14 @@ const stripMarkdown = (text) => {
     .trim();
 };
 
-const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange }) => {
+const ArticleDetail = ({ article, initialBookmarked, onBookmarkChange }) => {
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
   const [showBreakdown, setShowBreakdown] = React.useState(false);
   const [showHighlights, setShowHighlights] = React.useState(false);
 
+  useEffect(() => {
+    setBookmarked(initialBookmarked);
+  }, [initialBookmarked]);
   const highRiskData = article?.score?.linguistic?.high_risk_sentiment_sentences || {};
   const highRiskPositive = new Set(
     Array.isArray(highRiskData.Positive)
@@ -155,7 +158,6 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
       return match ? { text: part, typeClass: match.typeClass } : part;
     });
   };
-
   const handleBookmark = async (e) => {
     e.stopPropagation();
     const token = localStorage.getItem("token");
@@ -206,19 +208,19 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
             {showHighlights && (
               <div className="article-detail__meta_tags">
                 <div className="article-detail__tag-row">
-                  <p className="article-detail__sentence--positive">Overtly Positive</p>
+                  <span className="article-detail__sentence--positive">Overtly Positive</span>
                   <span className="article-detail__tag-note"> - (Top 2)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <p className="article-detail__sentence--negative">Overtly Negative</p>
+                  <span className="article-detail__sentence--negative">Overtly Negative</span>
                   <span className="article-detail__tag-note"> - (Top 2)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <p className="article-detail__sentence--emotion">Emotionally Charged</p>
+                  <span className="article-detail__sentence--emotion">Emotionally Charged</span>
                   <span className="article-detail__tag-note"> - (Top 2 per emotion)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <p className="article-detail__sentence--entity">Explicit Sources</p>
+                  <span className="article-detail__sentence--entity">Explicit Sources</span>
                   <span className="article-detail__tag-note"> - (All)</span>
                 </div>
               </div>

@@ -1,12 +1,30 @@
 import React from "react";
 
-const BreakdownBar = ({ label, value }) => (
+// const BreakdownBar = ({ label, value }) => (
+//   <div className="breakdown__row">
+//     <span className="breakdown__row-label">{label}</span>
+//     <div className="breakdown__bar-track">
+//       <div
+//         className="breakdown__bar-fill"
+//         style={{ width: `${value}%`, background: "white" }}
+//       />
+//     </div>
+//     <span className="breakdown__row-value" style={{ color: "white" }}>{value}</span>
+//   </div>
+// );
+const BreakdownBar = ({ label, value, weight }) => (
   <div className="breakdown__row">
-    <span className="breakdown__row-label">{label}</span>
+    <span className="breakdown__row-label">
+      <span className="breakdown__row-weight">{weight}%</span>
+      <span className="breakdown__row-name">{label}</span>
+    </span>
     <div className="breakdown__bar-track">
       <div
         className="breakdown__bar-fill"
-        style={{ width: `${value}%`, background: "white" }}
+        style={{
+          width: `${value}%`,
+          background: `hsl(${value * 1.2}, 80%, 45%)`,
+        }}
       />
     </div>
     <span className="breakdown__row-value" style={{ color: "white" }}>{value}</span>
@@ -48,11 +66,11 @@ const ScoreBreakdown = ({ outputs }) => {
       <Section title="Score Breakdown">
         {breakdown && (
           <>
-            <BreakdownBar label="Source Integrity"  value={100-breakdown.integrity ?? 0} />
-            <BreakdownBar label="Non-Neutral Sentiment"    value={100-breakdown.sentiment ?? 0} />
-            <BreakdownBar label="Intent Clarity"    value={100-breakdown.intent ?? 0} />
-            <BreakdownBar label="Emotional Tone"    value={100-breakdown.emotional ?? 0} />
-            <BreakdownBar label="Writing Style"     value={100-breakdown.style ?? 0} />
+            <BreakdownBar label="Source Integrity"     value={100-breakdown.integrity  ?? 0} weight={30} />
+            <BreakdownBar label="Non-Neutral Sentiment" value={100-breakdown.sentiment  ?? 0} weight={30} />
+            <BreakdownBar label="Intent Clarity"        value={100-breakdown.intent     ?? 0} weight={25} />
+            <BreakdownBar label="Emotional Tone"        value={100-breakdown.emotional  ?? 0} weight={10} />
+            <BreakdownBar label="Writing Style"         value={100-breakdown.style      ?? 0} weight={5}  />
           </>
         )}
       </Section>

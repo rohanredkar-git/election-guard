@@ -22,7 +22,6 @@ warnings.filterwarnings("ignore")
 logging.info("Loading NLP models...")
 
 MODEL = "classla/xlm-r-parlasent"
-
 tokenizer = AutoTokenizer.from_pretrained(MODEL)
 config = AutoConfig.from_pretrained(MODEL)
 model = AutoModelForSequenceClassification.from_pretrained(MODEL)
@@ -32,14 +31,20 @@ pipe = TextClassificationPipeline(
     tokenizer=tokenizer,
     return_all_scores=True,
     task="sentiment_analysis",
-    device=-1,  # use -1 for CPU, 0 for first GPU
-    function_to_apply="none",  # important: skips softmax since this is a regressor
+    device=-1,
+    function_to_apply="none"
 )
 
-_topic_mod = pipeline("zero-shot-classification", model="facebook/bart-large-mnli")
+_topic_mod = pipeline(
+        "zero-shot-classification", 
+        model="facebook/bart-large-mnli"
+)
 _nlp = spacy.load("en_core_web_sm")
+
 _emotion_analyzer = pipeline(
-    "text-classification", model="SamLowe/roberta-base-go_emotions", top_k=None
+    "text-classification", 
+    model="SamLowe/roberta-base-go_emotions", 
+    top_k=None
 )
 
 logging.info("NLP models loaded.")

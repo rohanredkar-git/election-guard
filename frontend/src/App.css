@@ -160,6 +160,12 @@
   color: #60a5fa;
 }
 
+.grayed-out {
+  color: gray;
+  pointer-events: none; /* disables clicking too */
+  opacity: 0.5;
+}
+
 .logout-btn {
   background: rgba(30, 41, 59, 0.7);
   border: 1px solid rgba(148, 163, 184, 0.2);
@@ -610,7 +616,8 @@
 .article-detail__meta_tags {
   display: flex;
   flex-direction: column;
-  margin-top: 12px;
+  gap: 16px;
+  margin-top: 48px;
   align-items: flex-start;
   color: #cbd5e1;
 }
@@ -618,7 +625,6 @@
 .article-detail__tag-row {
   display: flex;
   align-items: center;
-  margin-top: 6px;
 }
 
 .article-detail__tag-note {
@@ -823,10 +829,42 @@
   gap: 10px;
 }
  
-.breakdown__row-label {
+/* .breakdown__row-label {
   font-size: 0.82rem;
   color: #cbd5e1;
   width: 130px;
+  flex-shrink: 0;
+}
+
+.breakdown__row-weight {
+  margin-left: 6px;
+  font-size: 0.7rem;
+  opacity: 0.55;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+} */
+
+.breakdown__row-label {
+  display: flex;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+  align-items: center;
+  gap: 8px;
+}
+
+.breakdown__row-weight {
+  display: inline-block;
+  width: 36px;          /* fixed width so all weights occupy the same space */
+  text-align: right;
+  font-size: 0.8rem;
+  opacity: 0.55;
+  font-weight: 400;
+  flex-shrink: 0;
+}
+
+.breakdown__row-name {
+  display: inline-block;
+  width: 160px;         /* fixed width so all labels end at the same point */
   flex-shrink: 0;
 }
  

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Bookmark } from "lucide-react";
 import { useNavigate } from "react-router";
 import axios from "axios";
@@ -6,10 +6,12 @@ import ScoreBadge from "./ScoreBadge";
 
 const API_BASE = "http://localhost:5000";
 
-const ArticleCard = ({ article, initialBookmarked = false, onBookmarkChange }) => {
+const ArticleCard = ({ article, initialBookmarked, onBookmarkChange }) => {
   const navigate = useNavigate();
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
-
+  useEffect(() => {
+    setBookmarked(initialBookmarked);
+  }, [initialBookmarked]);
   const handleBookmark = async (e) => {
     e.stopPropagation();
     const token = localStorage.getItem("token");
