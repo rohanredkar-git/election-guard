@@ -1,7 +1,10 @@
+import logging
 from flask import Blueprint, request, jsonify
 from app.models import Article,ModelOutput,NewsOutlet
 from sqlalchemy import select
 from app.db import db
+
+logger = logging.getLogger(__name__)
 
 search_bp = Blueprint('search', __name__, url_prefix='/search')
 #TODO: refactor this to work with pagnination for robustness
@@ -17,8 +20,7 @@ def fetch_search_results():
     # news_provider_text = request.args.get('nProvider','')
     countries         = request.args.getlist('country[]')   # e.g. ?country=US&country=UK
     news_providers    = request.args.getlist('nProvider[]')
-    print(countries)
-    print(news_providers)
+    logger.info(f"Search request query={query_text!r} countries={countries} providers={news_providers}")
     min_score = int(request.args.get('minScore', '0'))
     max_score = int(request.args.get('maxScore', '100'))
     sort = request.args.get('sort', 'newest')
@@ -58,7 +60,8 @@ def fetch_search_results():
     # stmt = select(Article, ModelOutput).join(ModelOutput, Article.id == ModelOutput.article).where((ModelOutput.outputs["score"].as_float()>=min_score) & (ModelOutput.outputs["score"].as_float()<=max_score) & ((Article.title.ilike(f'%{query_text}%')) | (Article.content.ilike(f'%{query_text}%')))).order_by(Article.id.desc())
     
     articles = db.session.execute(stmt).all()
-    
+    logger.info(f"Search returned {len(articles)} results for query={query_text!r}")
+
     return jsonify([{
         "id":      a[0].id,
         "title":   a[0].title,
