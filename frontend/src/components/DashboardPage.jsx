@@ -12,6 +12,8 @@ const API_BASE = "http://localhost:5000";
 const DashboardPage = () => {
   const [articles, setArticles] = useState([]);
   const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   const {
     inputValue, setInputValue, handleKeyDown,
@@ -34,15 +36,38 @@ const DashboardPage = () => {
   }, []);
 
   useEffect(() => {
+    setCurrentPage(1);
+  }, [query, filterVersion, sort]);
+
+  useEffect(() => {
     const getArticles = async () => {
       console.log(country)
       const res = await axios.get(`${API_BASE}/search`, {
-        params: { q: query, country, nProvider, minScore: scoreRange[0], maxScore: scoreRange[1], sort },
+        params: {
+            q: query,
+            "country[]": country,
+            "nProvider[]": nProvider,
+            minScore: scoreRange[0],
+            maxScore: scoreRange[1],
+            sort,
+            page: currentPage,
+            per_page: 10,
+          },
+        paramsSerializer: (params) => {
+          return Object.entries(params)
+            .flatMap(([key, value]) =>
+              Array.isArray(value)
+                ? value.map((v) => `${encodeURIComponent(key)}=${encodeURIComponent(v)}`)
+                : [`${encodeURIComponent(key)}=${encodeURIComponent(value)}`]
+            )
+            .join("&");
+        },
       });
-      setArticles(res.data);
+      setArticles(res.data.results);
+      setTotalPages(Math.ceil(res.data.total / 10));
     };
     getArticles();
-  }, [query, filterVersion, sort]);
+  }, [query, filterVersion, sort, currentPage]);
 
   return (
     <div className="dashboard">
@@ -111,6 +136,35 @@ const DashboardPage = () => {
                   </p>
                 )}
               </div>
+              {totalPages > 1 && (
+                <div className="pagination">
+                  <button
+                    className="pagination__btn"
+                    onClick={() => setCurrentPage((p) => p - 1)}
+                    disabled={currentPage === 1}
+                  >
+                    Previous
+                  </button>
+
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                    <button
+                      key={page}
+                      className={`pagination__btn ${currentPage === page ? "pagination__btn--active" : ""}`}
+                      onClick={() => setCurrentPage(page)}
+                    >
+                      {page}
+                    </button>
+                  ))}
+
+                  <button
+                    className="pagination__btn"
+                    onClick={() => setCurrentPage((p) => p + 1)}
+                    disabled={currentPage === totalPages}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
             </div>
           </main>
         </div>
