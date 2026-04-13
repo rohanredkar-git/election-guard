@@ -24,6 +24,26 @@ const DashboardPage = () => {
     sort, setSort, COUNTRY_NAMES
   } = useArticles();
 
+  const getPageRange = (current, total) => {
+    const delta = 2; // pages shown on each side of current
+    const range = [];
+
+    const left = Math.max(2, current - delta);
+    const right = Math.min(total - 1, current + delta);
+
+    range.push(1); // always show first page
+
+    if (left > 2) range.push("..."); // left ellipsis
+
+    for (let i = left; i <= right; i++) range.push(i);
+
+    if (right < total - 1) range.push("..."); // right ellipsis
+
+    if (total > 1) range.push(total); // always show last page
+
+    return range;
+  };
+
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
@@ -51,7 +71,6 @@ const DashboardPage = () => {
             maxScore: scoreRange[1],
             sort,
             page: currentPage,
-            per_page: 10,
           },
         paramsSerializer: (params) => {
           return Object.entries(params)
@@ -64,7 +83,7 @@ const DashboardPage = () => {
         },
       });
       setArticles(res.data.results);
-      setTotalPages(Math.ceil(res.data.total / 10));
+      setTotalPages(Math.ceil(res.data.total / res.data.per_page));
     };
     getArticles();
   }, [query, filterVersion, sort, currentPage]);
@@ -146,15 +165,19 @@ const DashboardPage = () => {
                     Previous
                   </button>
 
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                    <button
-                      key={page}
-                      className={`pagination__btn ${currentPage === page ? "pagination__btn--active" : ""}`}
-                      onClick={() => setCurrentPage(page)}
-                    >
-                      {page}
-                    </button>
-                  ))}
+                  {getPageRange(currentPage, totalPages).map((page, i) =>
+                    page === "..." ? (
+                      <span key={`ellipsis-${i}`} className="pagination__ellipsis">…</span>
+                    ) : (
+                      <button
+                        key={page}
+                        className={`pagination__btn ${currentPage === page ? "pagination__btn--active" : ""}`}
+                        onClick={() => setCurrentPage(page)}
+                      >
+                        {page}
+                      </button>
+                    )
+                  )}
 
                   <button
                     className="pagination__btn"

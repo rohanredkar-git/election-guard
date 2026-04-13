@@ -979,3 +979,8 @@
   opacity: 0.3;
   cursor: not-allowed;
 }
+
+.pagination__ellipsis {
+  color: white;
+  padding: 0.4rem 0.5rem;
+}

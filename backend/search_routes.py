@@ -14,7 +14,7 @@ def fetch_search_results():
     max_score = int(request.args.get('maxScore', '100'))
     sort = request.args.get('sort', 'newest')
     page = request.args.get('page', 1, type=int)
-    per_page = min(request.args.get('per_page', 25, type=int), 25)
+    per_page = 10
     offset = (page - 1) * per_page 
 
     stmt = (
