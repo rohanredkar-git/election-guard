@@ -4,7 +4,7 @@
 
 ## Prerequisites
 
-- Python 3.12+
+- Python 3.11
 - Docker & Docker Compose
 - Redis (via Docker)
 - PostgreSQL (via Docker)
