@@ -1,7 +1,7 @@
 import jwt
 
 from flask import Blueprint, jsonify, request
-from sqlalchemy import select, func
+from sqlalchemy import select
 from app.db_access import get_article
 from app.models import Article, ModelOutput, NewsOutlet
 from app.db import db
@@ -41,7 +41,6 @@ def list_articles():
     page = request.args.get("page", 1, type=int)
     per_page = min(request.args.get("per_page", 25, type=int), 25)
     offset = (page - 1) * per_page
-    total = db.session.execute(select(func.count(Article.id))).scalar()
 
     stmt = (
         select(Article, ModelOutput, NewsOutlet)
@@ -64,7 +63,6 @@ def list_articles():
             {
                 "page": page,
                 "per_page": per_page,
-                "total": total,
                 "results": [
                     {
                         "id": g["article"].id,
