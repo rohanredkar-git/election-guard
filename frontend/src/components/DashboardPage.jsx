@@ -12,6 +12,8 @@ const API_BASE = "http://localhost:5000";
 const DashboardPage = () => {
   const [articles, setArticles] = useState([]);
   const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages]=  useState(1);
 
   const {
     inputValue, setInputValue, handleKeyDown,
@@ -33,6 +35,11 @@ const DashboardPage = () => {
     }
   }, []);
 
+  // Reset to page 1 when filters/query change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [query, filterVersion, sort]);
+
   useEffect(() => {
     const getArticles = async () => {
       console.log(country)
@@ -40,9 +47,10 @@ const DashboardPage = () => {
         params: { q: query, country, nProvider, minScore: scoreRange[0], maxScore: scoreRange[1], sort },
       });
       setArticles(res.data);
+      setTotalPages(Math.ceil(res.data.total / 25));
     };
     getArticles();
-  }, [query, filterVersion, sort]);
+  }, [query, filterVersion, sort, country, nProvider, scoreRange]);
 
   return (
     <div className="dashboard">
