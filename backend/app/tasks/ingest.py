@@ -9,7 +9,7 @@ import hashlib
 import logging
 from app.tasks.nlp import run_nlp
 from flask import current_app
-from sqlalchemy import or_
+from sqlalchemy import or_, select
 
 
 logging.basicConfig(level=logging.INFO)
@@ -113,9 +113,11 @@ def ingest_data():
             source_id = article["source"]["id"]
             article_hash = hash_title_and_content(cleaned_title, cleaned_content)
             logging.info("Generated hash for article: %s", article_hash)
-            existing = Article.query.filter(
-                or_(Article.hash == article_hash, Article.title == title)
-            ).first()
+            existing = db.session.execute(
+                select(Article).where(
+                    or_(Article.hash == article_hash, Article.title == title)
+                )
+            ).scalar()
             if existing:
                 logging.info("Article already exists, skipping.")
                 logging.info(f"title:{title} url:{url}")
@@ -128,7 +130,7 @@ def ingest_data():
             logging.info(f"Successfully scraped article URL: {url}")
             source_name = article["source"]["name"]
             source_country = article["source"].get("country", "unknown")
-            outlet = NewsOutlet.query.get(source_id)
+            outlet = db.session.get(NewsOutlet, source_id)
             if not outlet:
                 outlet = NewsOutlet(
                     id=source_id, name=source_name, country=source_country

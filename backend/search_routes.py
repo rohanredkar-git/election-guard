@@ -1,15 +1,21 @@
+import logging
 from flask import Blueprint, request, jsonify
 from app.models import Article,ModelOutput,NewsOutlet
 from sqlalchemy import select, func
 from app.db import db
+
+logger = logging.getLogger(__name__)
 
 search_bp = Blueprint('search', __name__, url_prefix='/search')
 #TODO: refactor this to work with pagnination for robustness
 @search_bp.route('', methods=['GET'])
 def fetch_search_results():
     query_text = request.args.get('q', '')
-    countries = request.args.getlist('country[]')   # e.g. ?country=US&country=UK
-    news_providers = request.args.getlist('nProvider[]')
+    # country_text = request.args.get('country', '')
+    # news_provider_text = request.args.get('nProvider','')
+    countries         = request.args.getlist('country[]')   # e.g. ?country=US&country=UK
+    news_providers    = request.args.getlist('nProvider[]')
+    logger.info(f"Search request query={query_text!r} countries={countries} providers={news_providers}")
     min_score = int(request.args.get('minScore', '0'))
     max_score = int(request.args.get('maxScore', '100'))
     sort = request.args.get('sort', 'newest')
@@ -55,7 +61,7 @@ def fetch_search_results():
 
     stmt = stmt.limit(per_page).offset(offset)
     articles = db.session.execute(stmt).all()
-    
+    logger.info(f"Search returned {len(articles)} results for query={query_text!r}")
     return jsonify({
         "page":     page,
         "per_page": per_page,
