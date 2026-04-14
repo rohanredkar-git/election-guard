@@ -57,7 +57,7 @@ def hash_title_and_content(title, content):
 
 @shared_task
 def ingest_data():
-    target_new_articles = 2
+    target_new_articles = 10
     added_count = 0
     page = 1
     max_pages = 10  # upper imit to prevent infinite loop in case of issues with API or lack of articles
