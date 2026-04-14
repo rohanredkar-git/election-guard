@@ -947,3 +947,40 @@
   content: "* ";
   font-weight: 700;
 }
+
+.pagination {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  padding: 1.5rem 0;
+}
+
+.pagination__btn {
+  padding: 0.4rem 0.75rem;
+  border: 1px solid #334155;
+  background: transparent;
+  color: #94a3b8;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pagination__btn:hover:not(:disabled) {
+  background: #1e293b;
+  color: white;
+}
+
+.pagination__btn--active {
+  background: #3b82f6;
+  color: white;
+  border-color: #3b82f6;
+}
+
+.pagination__btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.pagination__ellipsis {
+  color: white;
+  padding: 0.4rem 0.5rem;
+}
