@@ -1,10 +1,38 @@
 from flask import Blueprint, jsonify, request
 from app.user import login_user, register_user
+from app.error import UsernameAlreadyTaken
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
+
 @auth_bp.route('/login', methods=['POST'])
 def login():
+    """
+    Verify a user's credentials and return a token if successful
+    ---
+    request body:
+        - description: json object containing user credentials
+        - application/json:
+            - schema: {
+                username: string,
+                password: string
+            }
+    responses:
+        200:
+            - description: login successful, returns json object containing authentication token
+            - response body:
+                - application/json:
+                    - schema: {
+                        token (string): authentication token which can be used to identify the user
+                    }
+        400:
+            - description: login failed due to invalid input (e.g. malformed request body)
+        401:
+            - description: login failed due to invalid user credentials
+        500:
+            - description: unexpected server error
+
+    """
     data = request.get_json()
     username = data.get('username')
     password = data.get('password')
@@ -17,12 +45,41 @@ def login():
 
 @auth_bp.route('/register', methods=['POST'])
 def register():
+    """
+    Create a new user account with unique username and password
+    ---
+    request body:
+        - application/json
+            - description: json object containing the new user's credentials
+            - schema: {
+                username: string,
+                password: string
+            }
+    responses:
+        200:
+            response body:
+                - description: json object containing authentication token to allow immediate account use
+                - application/json
+                    - schema: {
+                        token (string): authentication token which can be used to identify the user
+                    }
+        400:
+            - description: registration failed due to invalid input (e.g. malformed request body)
+        409:
+            - description: registration failed due to non-unique username
+        500:
+            - description: unexpected server error
+
+    """
     data = request.get_json()
     username = data.get('username')
     password = data.get('password')
     if username is None or password is None:
         return 'Invalid input', 400
-    token = register_user(username, password)
+    try:
+        token = register_user(username, password)
+    except UsernameAlreadyTaken as error:
+        return str(error), 409
     if token is None:
         return 'Registration failed', 400
     return jsonify({"token": token}), 200

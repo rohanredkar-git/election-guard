@@ -10,6 +10,34 @@ user_bp = Blueprint('user', __name__, url_prefix='/user')
 
 @user_bp.route('bookmarks', methods=['GET'])
 def get_user_bookmarks():
+    """
+    Get a list of a user's bookmarked articles
+    ---
+    headers:
+        - Authorization (string):
+            - description: string containing bearer authentication token
+            - format: "Bearer {token}"
+    responses:
+        200:
+            - description: retrieval successful, returns json object containing a list of article details
+            - response body:
+                - application/json:
+                    - list 
+                        - schema: {
+                            id (integer): the article id which has a bookmark,
+                            title (string): the corresponding article's title,
+                            content (string): the body of the article,
+                            news_outlet (string): the name of the news outlet from which the article was sourced from,
+                            score (string): a json string containing score information for the breakdown
+                        }
+        400:
+            - description: login failed due to invalid input (e.g. malformed request body)
+        401:
+            - description: login failed due to invalid user credentials
+        500:
+            - description: unexpected server error
+
+    """
     authorisation_header = request.headers.get("Authorization")
     if authorisation_header is None:
         return "Missing authorisation token", 401

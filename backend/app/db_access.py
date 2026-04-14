@@ -1,13 +1,13 @@
 from app.db import global_engine, db
 from app.models import Article, NewsOutlet, ModelOutput
+from app.error import UsernameAlreadyTaken
 from sqlalchemy import text, select
+from sqlalchemy.exc import IntegrityError
 
 """
     This is just an example function which gets a list of all articles
     in the database as if in the search format
 """
-
-
 def get_all_articles():
     with global_engine.connect() as conn:
         query = text(
@@ -19,6 +19,7 @@ def get_all_articles():
         print(query)
         exe = conn.execute(query)
         result = exe.fetchall()
+        print(result)
         return result
     return None
 
@@ -89,6 +90,7 @@ def add_test_article():
 
 
 def get_user(username):
+    get_all_articles()
     with global_engine.connect() as conn:
         query = text(
             "SELECT u.id, u.password " "FROM users u " "WHERE u.username = :username"
@@ -121,10 +123,13 @@ def add_user(username, password_hash):
             "VALUES (:username, :password_hash) "
             "RETURNING id"
         )
-        print(query)
-        exe = conn.execute(
-            query, {"username": username, "password_hash": password_hash}
-        )
+        try:
+            exe = conn.execute(
+                query, {"username": username, "password_hash": password_hash}
+            )
+        except IntegrityError:
+            raise UsernameAlreadyTaken
+
         conn.commit()
         result = exe.one()
         result = {"id": result[0]}

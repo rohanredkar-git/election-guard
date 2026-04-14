@@ -25,6 +25,7 @@ CELERY_BROKER_URL=redis://localhost:6379/0
 CELERY_RESULT_BACKEND=redis://localhost:6379/0
 GNEWS_API_KEY=your_key_here
 FIRECRAWL_API_KEY=your_key_here
+JWT_KEY=my_super_secure_secret_key12345
 ```
 
 ---

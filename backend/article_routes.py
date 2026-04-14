@@ -10,11 +10,34 @@ from config import Config
 
 article_bp = Blueprint("articles", __name__, url_prefix="/articles")
 
-article_bp = Blueprint("articles", __name__, url_prefix="/articles")
-
 
 @article_bp.route("/<int:article_id>", methods=["GET"])
 def fetch_article(article_id):
+    """
+    Retrieve an article along with its analysis
+    ---
+    path parameters:
+        article_id (integer):
+            - description: article id of article to retrieve
+    responses:
+        200:
+            - description: article retrieval successful, returns json object containing data
+            - response body:
+                - application/json:
+                    - schema: {
+                        id (integer): the article's id,
+                        title (string): the article's title,
+                        content (string): the body of the article,
+                        url (string): the url from which the article was sourced from,
+                        score (string): a json string containing score information for the breakdown,
+                        nProvider (string): the news outlet from which the article was sourced from
+                    }
+        404:
+            - description: retrieval failed because article does not exist
+        500:
+            - description: unexpected server error
+
+    """
     result = get_article(article_id)
     if result is None:
         return "Article not found", 404
@@ -79,9 +102,35 @@ def list_articles():
         200,
     )
 
-
 @article_bp.route("/<int:article_id>/bookmark", methods=["PUT"])
 def set_bookmark(article_id):
+    """
+    Verify a user's credentials and return a token if successful
+    ---
+    headers:
+        - Authorization (string):
+            - description: string containing bearer authentication token
+            - format: "Bearer {token}"
+    path parameters:
+        article_id (integer):
+            - description: article id of bookmark to toggle
+    query parameters:
+        - on (boolean):
+            - description: whether the bookmark is to be turned on or off
+            - format: case insensitive string corresponding to "true" or "false"
+    responses:
+        200:
+            - description: bookmark success (this occurs even if bookmark is effectively unchanged)
+        400:
+            - description: bookmark failed due to invalid input (e.g. incorrect query parameters)
+        401:
+            - description: bookmark failed due to invalid user authentication token
+        404:
+            - description: bookmark failed because article does not exist
+        500:
+            - description: unexpected server error
+
+    """
     turnon = request.args.get("on")
     if turnon is None:
         return "Invalid input", 400
