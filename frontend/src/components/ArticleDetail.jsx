@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Bookmark } from "lucide-react";
 import { useNavigate } from "react-router";
 import axios from "axios";
@@ -56,6 +56,18 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
   const [showBreakdown, setShowBreakdown] = React.useState(false);
   const [showHighlights, setShowHighlights] = React.useState(false);
+
+  // fetch bookmark status from API on mount
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    axios.get(`${API_BASE}/user/bookmarks`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }).then((res) => {
+      const ids = new Set(res.data.map((b) => b.id));
+      setBookmarked(ids.has(article.id));
+    }).catch(() => {});
+  }, [article?.id]);
 
   const highRiskData = article?.score?.linguistic?.high_risk_sentiment_sentences || {};
   const highRiskPositive = new Set(

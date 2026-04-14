@@ -1,27 +1,21 @@
 from flask import Blueprint, request, jsonify
 from app.models import Article,ModelOutput,NewsOutlet
-from sqlalchemy import select
+from sqlalchemy import select, func
 from app.db import db
 
 search_bp = Blueprint('search', __name__, url_prefix='/search')
 #TODO: refactor this to work with pagnination for robustness
 @search_bp.route('', methods=['GET'])
 def fetch_search_results():
-    # search_query = request.args.get('q')
-    # result = search_articles(search_query)
-    # if result is not None:
-    #     return jsonify(result), 200
-    # return "Something went wrong", 500
     query_text = request.args.get('q', '')
-    # country_text = request.args.get('country', '')
-    # news_provider_text = request.args.get('nProvider','')
-    countries         = request.args.getlist('country[]')   # e.g. ?country=US&country=UK
-    news_providers    = request.args.getlist('nProvider[]')
-    print(countries)
-    print(news_providers)
+    countries = request.args.getlist('country[]')   # e.g. ?country=US&country=UK
+    news_providers = request.args.getlist('nProvider[]')
     min_score = int(request.args.get('minScore', '0'))
     max_score = int(request.args.get('maxScore', '100'))
     sort = request.args.get('sort', 'newest')
+    page = request.args.get('page', 1, type=int)
+    per_page = 10
+    offset = (page - 1) * per_page 
 
     stmt = (
         select(Article, ModelOutput, NewsOutlet)
@@ -55,15 +49,23 @@ def fetch_search_results():
         stmt = stmt.order_by(ModelOutput.outputs["score"].as_float().asc())
     else:
         stmt = stmt.order_by(Article.id.desc())
-    # stmt = select(Article, ModelOutput).join(ModelOutput, Article.id == ModelOutput.article).where((ModelOutput.outputs["score"].as_float()>=min_score) & (ModelOutput.outputs["score"].as_float()<=max_score) & ((Article.title.ilike(f'%{query_text}%')) | (Article.content.ilike(f'%{query_text}%')))).order_by(Article.id.desc())
-    
+
+    # count before applying limit/offset
+    total = db.session.execute(select(func.count()).select_from(stmt.subquery())).scalar()
+
+    stmt = stmt.limit(per_page).offset(offset)
     articles = db.session.execute(stmt).all()
     
-    return jsonify([{
-        "id":      a[0].id,
-        "title":   a[0].title,
-        "content": a[0].content,
-        "url":     a[0].url,
-        "score":   a[1].outputs,
-        "nProvider": a[2].name
-    } for a in articles]), 200
+    return jsonify({
+        "page":     page,
+        "per_page": per_page,
+        "total":    total,
+        "results": [{
+            "id":        a[0].id,
+            "title":     a[0].title,
+            "content":   a[0].content,
+            "url":       a[0].url,
+            "score":     a[1].outputs,
+            "nProvider": a[2].name,
+        } for a in articles]
+    }), 200
