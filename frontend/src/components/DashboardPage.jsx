@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { ShieldAlert } from "lucide-react";
 import axios from "axios";
 
@@ -9,12 +9,19 @@ import ArticleCard from "./ArticleCard";
 
 const API_BASE = "http://localhost:5000";
 
+/**
+ * DashboardPage is the "home page" when the user is logged in or registered. 
+ * It displays a paginated list of articles in the form of ArticleCards that are ingested regularly.
+ * Users have the freedom to explore and analyse these articles through filtering, bookmarking, searching 
+ * and/or viewing particular articles with optional in-depth vulnerability analysis.
+ */
 const DashboardPage = () => {
   const [articles, setArticles] = useState([]);
   const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
+  // Custom hook to initialise numerous state variables and which are propagated through multiple sub components
   const {
     inputValue, setInputValue, handleKeyDown,
     query, country, setCountry,
@@ -24,6 +31,7 @@ const DashboardPage = () => {
     sort, setSort, COUNTRY_NAMES
   } = useArticles();
 
+  // Helper for pagination functionality
   const getPageRange = (current, total) => {
     const delta = 2; // pages shown on each side of current
     const range = [];
@@ -44,6 +52,7 @@ const DashboardPage = () => {
     return range;
   };
 
+  // Render bookmarked articles on mount
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
@@ -59,6 +68,9 @@ const DashboardPage = () => {
     setCurrentPage(1);
   }, [query, filterVersion, sort]);
 
+  /**
+   * Render articles list on mount and re-render whenever query, filterVersion, sort, currentPage, country, nProvider, scoreRange changes
+   */
   useEffect(() => {
     const getArticles = async () => {
       console.log(country)
@@ -86,7 +98,7 @@ const DashboardPage = () => {
       setTotalPages(Math.ceil(res.data.total / res.data.per_page));
     };
     getArticles();
-  }, [query, filterVersion, sort, currentPage]);
+  }, [query, filterVersion, sort, currentPage, country, nProvider, scoreRange]);
 
   return (
     <div className="dashboard">
