@@ -7,6 +7,7 @@ import DashboardPage from "./components/DashboardPage";
 import SavedPage from "./components/SavedPage";
 import ArticlePage from "./components/ArticlePage";
 
+// Private route element to ensure a user is logged in in order to view certain pages (e.g. Dashboard)
 const PrivateRoute = ({ element }) => {
   return localStorage.getItem("token") ? element : <Navigate to="/login" replace />;
 };
