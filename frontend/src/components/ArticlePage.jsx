@@ -8,7 +8,7 @@ import ArticleDetail from "./ArticleDetail";
 const API_BASE = "http://localhost:5000";
 
 /**
- * Article fetches and displays a single article by its ID.
+ * ArticlePage fetches and displays a single article by its ID.
  * Handles loading and error states, and has a back navigation button
  */
 const ArticlePage = () => {
