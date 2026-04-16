@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
+import { COUNTRY_NAMES } from "../utils/countryNames"
 
 const useArticles = () => {
   const [inputValue, setInputValue] = useState("");
@@ -14,16 +15,6 @@ const useArticles = () => {
   const [countries, setCountries] = useState(["all"]);
   const [nProviders, setNProviders] = useState(["all"]);
 
-  const COUNTRY_NAMES = {
-  gb: "United Kingdom",
-  in: "India",
-  fr: "France",
-  de: "Germany",
-  us: "United States",
-  au: "Australia",
-  ca: "Canada",
-  sg: "Singapore"
-  };
 
   useEffect(() => {
     const getFilterOptions = async () => {
