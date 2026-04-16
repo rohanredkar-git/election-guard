@@ -51,6 +51,34 @@ def clean_content(content):
     return re.sub(r"\.\.\. \[\d+ chars\]$", "", content).strip()
 
 
+def strip_markdown(text):
+    # Remove fenced code blocks
+    text = re.sub(r"```[\s\S]*?```", "", text)
+    # Remove inline code
+    text = re.sub(r"`[^`]*`", "", text)
+    # Remove images
+    text = re.sub(r"!\[.*?\]\(.*?\)", "", text)
+    # Remove links, keep link text
+    text = re.sub(r"\[([^\]]*)\]\(.*?\)", r"\1", text)
+    # Remove headers
+    text = re.sub(r"^#{1,6}\s+", "", text, flags=re.MULTILINE)
+    # Remove bold/italic (*** ** * ___ __ _)
+    text = re.sub(r"(\*{1,3}|_{1,3})(.*?)\1", r"\2", text)
+    # Remove blockquotes
+    text = re.sub(r"^>\s?", "", text, flags=re.MULTILINE)
+    # Remove horizontal rules
+    text = re.sub(r"^[-*_]{3,}\s*$", "", text, flags=re.MULTILINE)
+    # Remove unordered list markers
+    text = re.sub(r"^\s*[-*+]\s+", "", text, flags=re.MULTILINE)
+    # Remove ordered list markers
+    text = re.sub(r"^\s*\d+\.\s+", "", text, flags=re.MULTILINE)
+    # Remove HTML tags
+    text = re.sub(r"<[^>]+>", "", text)
+    # Collapse multiple blank lines
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
 def hash_title_and_content(title, content):
     combined = title + content
     return hashlib.sha256(combined.encode()).hexdigest()
@@ -128,6 +156,7 @@ def ingest_data():
             except Exception as e:
                 logging.error(f"Error occurred while scraping article: {e}")
                 continue
+            scraped_content = strip_markdown(scraped_content)
             logging.info(f"Successfully scraped article URL: {url}")
             source_name = article["source"]["name"]
             source_country = article["source"].get("country", "unknown")
