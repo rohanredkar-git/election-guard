@@ -38,7 +38,7 @@ services:
     build: ./backend
     ports:
       - "5000:5000"
-    env_file: ./backend/.env.dev
+    env_file: ./backend/.env
     environment:
       DB_HOST: db
       CELERY_BROKER_URL: redis://redis:6379/0
@@ -52,12 +52,13 @@ services:
   celery-worker:
     build: ./backend
     command: celery -A celery_worker:celery_app worker --loglevel=info -Q ingestion,nlp --concurrency=2
-    env_file: ./backend/.env.dev
+    env_file: ./backend/.env
     environment:
       DB_HOST: db
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/0
       HF_HOME: /cache/huggingface
+      TARGET_NUM_ARTICLES: ${TARGET_NUM_ARTICLES:-10}
     volumes:
       - hf-model-cache:/cache/huggingface
     depends_on:
@@ -69,11 +70,12 @@ services:
   celery-beat:
     build: ./backend
     command: celery -A celery_worker:celery_app beat --loglevel=info
-    env_file: ./backend/.env.dev
+    env_file: ./backend/.env
     environment:
       DB_HOST: db
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/0
+      INGEST_SCHEDULE_SECONDS: ${INGEST_SCHEDULE_SECONDS:-3600}
     depends_on:
       db:
         condition: service_healthy

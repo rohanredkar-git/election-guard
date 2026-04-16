@@ -15,6 +15,7 @@ from sqlalchemy import or_, select
 logging.basicConfig(level=logging.INFO)
 GNEWS_API_KEY = os.environ.get("GNEWS_API_KEY")
 FIRECRAWL_API_KEY = os.environ.get("FIRECRAWL_API_KEY")
+TARGET_NUM_ARTICLES = os.environ.get("TARGET_NUM_ARTICLES", 10)
 firecrawl_app = Firecrawl(api_key=FIRECRAWL_API_KEY)
 
 
@@ -57,10 +58,10 @@ def hash_title_and_content(title, content):
 
 @shared_task
 def ingest_data():
-    target_new_articles = 10
+    target_new_articles = int(TARGET_NUM_ARTICLES)
     added_count = 0
     page = 1
-    max_pages = 10  # upper imit to prevent infinite loop in case of issues with API or lack of articles
+    max_pages = 10  # upper limit to prevent infinite loop in case of issues with API or lack of articles in GNEWS API
 
     while added_count < target_new_articles:
         if page > max_pages:
