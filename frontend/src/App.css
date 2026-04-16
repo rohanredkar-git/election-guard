@@ -823,10 +823,42 @@
   gap: 10px;
 }
  
-.breakdown__row-label {
+/* .breakdown__row-label {
   font-size: 0.82rem;
   color: #cbd5e1;
   width: 130px;
+  flex-shrink: 0;
+}
+
+.breakdown__row-weight {
+  margin-left: 6px;
+  font-size: 0.7rem;
+  opacity: 0.55;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+} */
+
+.breakdown__row-label {
+  display: flex;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+  align-items: center;
+  gap: 8px;
+}
+
+.breakdown__row-weight {
+  display: inline-block;
+  width: 36px;          /* fixed width so all weights occupy the same space */
+  text-align: right;
+  font-size: 0.8rem;
+  opacity: 0.55;
+  font-weight: 400;
+  flex-shrink: 0;
+}
+
+.breakdown__row-name {
+  display: inline-block;
+  width: 160px;         /* fixed width so all labels end at the same point */
   flex-shrink: 0;
 }
  
