@@ -14,8 +14,8 @@ from celery import shared_task
 from app import db
 from app.models import Article, ModelOutput
 
-# import json
-# import os
+import json
+import os
 
 warnings.filterwarnings("ignore")
 
@@ -108,6 +108,10 @@ def _clean_text(text):
         text = re.sub(pattern, "", text, flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", text).strip()
 
+def sentence_splitting(text):
+    doc = _nlp(text)
+    return [sent.text_with_ws for sent in doc.sents]
+
 def normalize_score(score: float) -> dict:
     score = max(0.0, min(5.0, score))  # clamp to valid range
     intensity = abs(score - 2.5) / 2.5 * 100
@@ -154,7 +158,7 @@ def measure_source_density(clean_content: str) -> dict:
     sentences_with_attribution: int = 0
 
     for sent in sentences:
-        sent_text = sent.text
+        sent_text = sent.text_with_ws
 
         has_attribution = False
 
@@ -230,7 +234,7 @@ def _analyze_linguistic_markers(text):
             found[category] = matched
     markers = _LINGUISTIC_MARKERS
 
-    sentences = re.split(r"(?<=[.!?])\s+", text)
+    sentences = sentence_splitting(text)
     sentence_results = []
     all_terms = []
 
@@ -287,7 +291,7 @@ def _analyze_linguistic_markers(text):
 def _analyze(title, content):
     clean_content = _clean_text(content)
     high_risk_sentences_sent = {"Positive": [], "Negative": []}
-    sentences = re.split(r"(?<=[.!?])\s+", clean_content)
+    sentences = sentence_splitting(clean_content)
     sent_results = pipe(sentences)
     # for idx, result in enumerate(sent_results):
     #     score = result["score"]
@@ -443,6 +447,7 @@ def _analyze(title, content):
             "high_risk_sentiment_sentences": high_risk_sentences_sent,
             "high_risk_sentences": high_risk_sentences,
         },
+        "sentences_splitted" : sentences
     }
 
 
@@ -473,4 +478,4 @@ def run_nlp(article_id):
 # artiilow = 'The EC on Tuesday ordered the transfer and posting of several officials, including IAS and IPS officers in Kerala as part of the poll preparedness for the April 9 Assembly elections. In a communication addressed to the Chief Secretary of the state, the Election Commission of India said it had reviewed the election preparedness and directed immediate implementation of the reshuffle. According to the order, Narayanan (IPS-2011) has been posted as district police chief, Kozhikode, while Thomson Jose (IPS-2009) will serve as Deputy Inspector General of Police, Thrissur Range. Inbasekhar (IAS-2015) has been appointed as District Collector-cum-District Election Officer, Alappuzha. Vandana S (KAS) will take charge as Revenue Divisional Officer, Thaliparamba-cum-Returning Officer for Irikkur in Kannur district, and Sachin Krishna (KAS) as District Registrar General, Kannur-cum-Returning Officer for Dharmadam in the same district. The Commission directed that the transfers be effected with immediate effect and asked the state government to submit a compliance report on the joining of the officers by 11 AM on March 18. It also said that officers who have been transferred out should not be posted in any election-related assignments till the completion of the poll process. _Except for the headline, this story has not been edited by The Telegraph Online staff and has been published from a syndicated feed.'
 # artihigh = 'They are out to get you. Don\'t trust a single thing they say. Liars, all of them. Don\'t drink the water. Kill your neighbours. My mate told me they attacked him. Begin riots, I\'ve seen them already start around us. Riots are happening, you need to join and kill the leaders'
 # articlecont = 'To the editor: It’s about trust, I think. As we consider our choices for village government in our next election, whom do we trust? Some time ago, our mayor was accused of being involved in a physical altercation with our previous village manager. Having read reports in this newspaper about the event and subsequent investigation, I don’t believe the mayor is someone I can fully trust. I have been dismayed at the opacity of decision-making regarding the proposed Emergency Services Building on Petrova Ave. I absolutely agree that our emergency services personnel need more space and resources to do their critical work, but I do not trust that the proposed building is the best way to achieve this goal. So many questions have simply not been addressed, and Mark Wilson’s recent guest commentary in this paper raised many more questions about the process of securing the contractor. All along, it has appeared to me that some members of local government were committed to a previously-determined outcome regardless of environmental impacts, resident concerns, or the future consequences to taxpayers. One promising alternative might be the New York National Guard building, a massive facility already in place. I am heartened that potential use of that space is now being explored. Maybe it won’t work out. But until we investigate the option, we won’t know. Who can I trust to do the work required to make the best choices — not just for today, but for the future? I do not begrudge the taxes I pay as a village homeowner, but I want to be able to trust that people making decisions about the village’s future will be mindful of ramifications. That is why I plan to vote for Affordability, Civility, Transparency: Kelly Brunette, Dave Trudeau, and Jeremy Evans. I want to be able to trust my local government. Susan Nagle Olsen Saranac Lake'
-# print(_analyze(articleetitle,aeticleecont))
+# print(_analyze(fakeart,artiilow))
