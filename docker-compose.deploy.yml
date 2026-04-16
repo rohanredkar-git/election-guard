@@ -58,7 +58,6 @@ services:
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/0
       HF_HOME: /cache/huggingface
-      TARGET_NUM_ARTICLES: ${TARGET_NUM_ARTICLES:-10}
     volumes:
       - hf-model-cache:/cache/huggingface
     depends_on:
@@ -75,7 +74,9 @@ services:
       DB_HOST: db
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/0
-      INGEST_SCHEDULE_SECONDS: ${INGEST_SCHEDULE_SECONDS:-3600}
+      HF_HOME: /cache/huggingface
+    volumes:
+      - hf-model-cache:/cache/huggingface #for some reason scheduler tries to download model weights as well, so mount HF cache volume
     depends_on:
       db:
         condition: service_healthy
