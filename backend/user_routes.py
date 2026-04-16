@@ -22,14 +22,15 @@ def get_user_bookmarks():
             - description: retrieval successful, returns json object containing a list of article details
             - response body:
                 - application/json:
-                    - list 
-                        - schema: {
-                            id (integer): the article id which has a bookmark,
-                            title (string): the corresponding article's title,
-                            content (string): the body of the article,
-                            news_outlet (string): the name of the news outlet from which the article was sourced from,
-                            score (string): a json string containing score information for the breakdown
-                        }
+                    - list
+                        - items:
+                            - schema: {
+                                id (integer): the article id which has a bookmark,
+                                title (string): the corresponding article's title,
+                                content (string): the body of the article,
+                                news_outlet (string): the name of the news outlet from which the article was sourced from,
+                                score (string): a json string containing score information for the breakdown
+                            }
         400:
             - description: login failed due to invalid input (e.g. malformed request body)
         401:
