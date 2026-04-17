@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { ShieldAlert } from "lucide-react";
 import axios from "axios";
 
-import useArticles from "../hooks/useArticles";
+import { useArticlesContext } from "../context/ArticlesContext";
 import NavBar from "./NavBar";
 import FilterSidebar from "./FilterSidebar";
 import ArticleCard from "./ArticleCard";
@@ -10,26 +10,26 @@ import ArticleCard from "./ArticleCard";
 const API_BASE = "http://localhost:5000";
 
 /**
- * DashboardPage is the "home page" when the user is already logged in or registered. 
+ * DashboardPage is the "home page" when the user is already logged in or registered.
  * It displays a paginated list of articles in the form of ArticleCards that are ingested regularly.
- * Users have the freedom to explore and analyse these articles through filtering, bookmarking, searching 
+ * Users have the freedom to explore and analyse these articles through filtering, bookmarking, searching
  * and/or viewing particular articles with optional in-depth vulnerability analysis.
  */
 const DashboardPage = () => {
   const [articles, setArticles] = useState([]);
   const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
-  const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
-  // Custom hook to initialise numerous state variables and which are propagated through multiple sub components
   const {
     inputValue, setInputValue, handleKeyDown,
     query, country, setCountry,
     countries, nProvider, setNProvider, nProviders,
     scoreRange, setScoreRange,
     filterVersion, applyFilter,
-    sort, setSort, COUNTRY_NAMES
-  } = useArticles();
+    sort, setSort,
+    currentPage, setCurrentPage,
+    COUNTRY_NAMES,
+  } = useArticlesContext();
 
   // Helper for pagination functionality
   const getPageRange = (current, total) => {
@@ -64,12 +64,9 @@ const DashboardPage = () => {
     }
   }, []);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [query, filterVersion, sort]);
-
   /**
-   * Render articles list on mount and re-render whenever query, filterVersion, sort, currentPage, country, nProvider, scoreRange changes
+   * Render articles list on mount and re-render whenever query, filterVersion, sort, or currentPage changes.
+   * country, nProvider, scoreRange are intentionally excluded — they are read at fetch time but only applied when filterVersion increments (Apply Filter button).
    */
   useEffect(() => {
     const getArticles = async () => {
@@ -98,7 +95,7 @@ const DashboardPage = () => {
       setTotalPages(Math.ceil(res.data.total / res.data.per_page));
     };
     getArticles();
-  }, [query, filterVersion, sort, currentPage, country, nProvider, scoreRange]);
+  }, [query, filterVersion, sort, currentPage]);
 
   return (
     <div className="dashboard">
