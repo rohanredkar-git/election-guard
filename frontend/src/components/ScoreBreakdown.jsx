@@ -1,5 +1,10 @@
-import React from "react";
-
+/**
+ * Renders a labelled scoring bar for a single breakdown dimension.
+ * 
+ * @param {string} label  - Name of dimension
+ * @param {number} value  - Score value (0–100)
+ * @param {number} weight - Weighting of this dimension (%)
+ */
 const BreakdownBar = ({ label, value, weight }) => (
   <div className="breakdown__row">
     <span className="breakdown__row-label">
@@ -26,6 +31,10 @@ const Section = ({ title, children }) => (
   </div>
 );
 
+/**
+ * Renders a list of string tags
+ * @param {string[]} items - List of tag strings to display 
+ */
 const TagList = ({ items }) =>
   items && items.length > 0 ? (
     <div className="breakdown__tags">
@@ -37,6 +46,7 @@ const TagList = ({ items }) =>
     <span className="breakdown__empty">None detected</span>
   );
 
+// Renders a single key-value row, formatting numbers as percentages.
 const ScoreRow = ({ label, value }) => (
   <div className="breakdown__kv-row">
     <span className="breakdown__kv-label">{label}</span>
@@ -46,23 +56,50 @@ const ScoreRow = ({ label, value }) => (
   </div>
 );
 
+/**
+ * Breakdown dimensions with their display labels and score weightings.
+ * Defined outside the component to avoid recreation on each render.
+ */
+const BREAKDOWN_DIMENSIONS = [
+  { key: "integrity", label: "Source Integrity",      weight: 30 },
+  { key: "sentiment", label: "Non-Neutral Sentiment", weight: 30 },
+  { key: "intent",    label: "Intent Clarity",        weight: 25 },
+  { key: "emotional", label: "Emotional Tone",        weight: 10 },
+  { key: "style",     label: "Writing Style",         weight: 5  },
+];
+
+/**
+ * ScoreBreakdown renders the full NLP analysis output for an article.
+ * It is broken down into at most six sections: 
+ * 1. Score breakdown
+ * 2. Emotional model
+ * 3. Topic model
+ * 4. Entity model
+ * 5. Linguistic markers
+ * 6. Detected signals
+ * 
+ * @param {Object} outputs - The article's NLP score outputs object
+ */
 const ScoreBreakdown = ({ outputs }) => {
   const { breakdown, evidence, signals } = outputs;
 
   return (
     <div className="breakdown">
-      <Section title="Score Breakdown">
-        {breakdown && (
-          <>
-            <BreakdownBar label="Source Integrity"      value={100-breakdown.integrity  ?? 0} weight={30} />
-            <BreakdownBar label="Non-Neutral Sentiment" value={100-breakdown.sentiment  ?? 0} weight={30} />
-            <BreakdownBar label="Intent Clarity"        value={100-breakdown.intent     ?? 0} weight={25} />
-            <BreakdownBar label="Emotional Tone"        value={100-breakdown.emotional  ?? 0} weight={10} />
-            <BreakdownBar label="Writing Style"         value={100-breakdown.style      ?? 0} weight={5}  />
-          </>
-        )}
-      </Section>
+      {/* Weighted score breakdown bars */}
+      {breakdown && (
+        <Section title="Score Breakdown">
+          {BREAKDOWN_DIMENSIONS.map(({ key, label, weight }) => (
+            <BreakdownBar
+              key={key}
+              label={label}
+              weight={weight}
+              value={100 - (breakdown[key] ?? 0)}
+            />
+          ))}
+        </Section>
+      )}
 
+      {/* [1] Emotional model — score per detected emotion */}
       {evidence?.emotions && Object.keys(evidence.emotions).length > 0 && (
         <Section title="[1] Emotional Model">
           {Object.entries(evidence.emotions).map(([emotion, val]) => (
@@ -71,6 +108,7 @@ const ScoreBreakdown = ({ outputs }) => {
         </Section>
       )}
 
+      {/* [2] Topic model — score per detected topic */}
       {evidence?.topics && Object.keys(evidence.topics).length > 0 && (
         <Section title="[2] Topic Model">
           {Object.entries(evidence.topics).map(([topic, val]) => (
@@ -79,24 +117,14 @@ const ScoreBreakdown = ({ outputs }) => {
         </Section>
       )}
 
-      {/* {evidence?.entities && Object.keys(evidence.entities).length > 0 && (
-        <Section title="[3] Entity Model">
-          {Object.entries(evidence.entities).map(([type, items]) =>
-            items && items.length > 0 ? (
-              <div key={type} className="breakdown__entity-row">
-                <span className="breakdown__entity-type">{type}</span>
-                <TagList items={items} />
-              </div>
-            ) : null
-          )}
-        </Section>
-      )} */}
+      {/* [3] Entity model — list of all detected named entities */}
       {evidence?.entities && Object.keys(evidence.entities).length > 0 && (
         <Section title="[3] Entity Model">
           <TagList items={Object.keys(evidence.entities).map((k) => k.charAt(0).toUpperCase() + k.slice(1))} />
         </Section>
       )}
 
+      {/* [4] Linguistic markers — flagged words grouped by category */}
       {evidence?.linguistic && Object.keys(evidence.linguistic).length > 0 && (
         <Section title="[4] Linguistic Markers">
           {Object.entries(evidence.linguistic).map(([category, words]) => (

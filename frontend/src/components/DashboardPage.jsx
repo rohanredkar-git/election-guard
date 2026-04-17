@@ -10,7 +10,7 @@ import ArticleCard from "./ArticleCard";
 const API_BASE = "http://localhost:5000";
 
 /**
- * DashboardPage is the "home page" when the user is logged in or registered. 
+ * DashboardPage is the "home page" when the user is already logged in or registered. 
  * It displays a paginated list of articles in the form of ArticleCards that are ingested regularly.
  * Users have the freedom to explore and analyse these articles through filtering, bookmarking, searching 
  * and/or viewing particular articles with optional in-depth vulnerability analysis.
