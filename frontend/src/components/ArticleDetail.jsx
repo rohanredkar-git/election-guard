@@ -7,43 +7,44 @@ import ScoreBreakdown from "./ScoreBreakdown";
 const API_BASE = "http://localhost:5000";
 
 // Strips markdown syntax and returns plain text.
-const stripMarkdown = (text) => {
-  return text
-    // Remove setext-style heading underlines (===== or -----)
-    .replace(/^[=\-]{2,}\s*$/gm, "")
-    // Remove ATX heading hashes, keep the heading text
-    .replace(/^#{1,6}\s+/gm, "")
-    // Remove horizontal rules
-    .replace(/^[-*_]{3,}\s*$/gm, "")
-    // Remove blockquote markers
-    .replace(/^\s*>\s?/gm, "")
-    // Remove unordered list markers
-    .replace(/^\s*[-*+]\s+/gm, "")
-    // Remove ordered list markers
-    .replace(/^\s*\d+\.\s+/gm, "")
-    // Remove images, keep alt text
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    // Remove links, keep link text
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    // Remove bold+italic (*** or ___)
-    .replace(/\*{3}([^*]+)\*{3}/g, "$1")
-    .replace(/_{3}([^_]+)_{3}/g, "$1")
-    // Remove bold (** or __)
-    .replace(/\*{2}([^*]+)\*{2}/g, "$1")
-    .replace(/_{2}([^_]+)_{2}/g, "$1")
-    // Remove italic (* or _)
-    .replace(/\*([^*]+)\*/g, "$1")
-    .replace(/_([^_]+)_/g, "$1")
-    // Remove inline code backticks, keep content
-    .replace(/`([^`]+)`/g, "$1")
-    // Remove fenced code block markers, keep code content
-    .replace(/^```[^\n]*\n([\s\S]*?)```/gm, "$1")
-    // Remove strikethrough
-    .replace(/~~([^~]+)~~/g, "$1")
-    // Collapse 3+ newlines into 2
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-};
+// const stripMarkdown = (text) => {
+//   return text
+
+//     // Remove setext-style heading underlines (===== or -----)
+//     .replace(/^[=\-]{2,}\s*$/gm, "")
+//     // Remove ATX heading hashes, keep the heading text
+//     .replace(/^#{1,6}\s+/gm, "")
+//     // Remove horizontal rules
+//     .replace(/^[-*_]{3,}\s*$/gm, "")
+//     // Remove blockquote markers
+//     .replace(/^\s*>\s?/gm, "")
+//     // Remove unordered list markers
+//     .replace(/^\s*[-*+]\s+/gm, "")
+//     // Remove ordered list markers
+//     .replace(/^\s*\d+\.\s+/gm, "")
+//     // Remove images, keep alt text
+//     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+//     // Remove links, keep link text
+//     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+//     // Remove bold+italic (*** or ___)
+//     .replace(/\*{3}([^*]+)\*{3}/g, "$1")
+//     .replace(/_{3}([^_]+)_{3}/g, "$1")
+//     // Remove bold (** or __)
+//     .replace(/\*{2}([^*]+)\*{2}/g, "$1")
+//     .replace(/_{2}([^_]+)_{2}/g, "$1")
+//     // Remove italic (* or _)
+//     .replace(/\*([^*]+)\*/g, "$1")
+//     .replace(/_([^_]+)_/g, "$1")
+//     // Remove inline code backticks, keep content
+//     .replace(/`([^`]+)`/g, "$1")
+//     // Remove fenced code block markers, keep code content
+//     .replace(/^```[^\n]*\n([\s\S]*?)```/gm, "$1")
+//     // Remove strikethrough
+//     .replace(/~~([^~]+)~~/g, "$1")
+//     // Collapse 3+ newlines into 2
+//     .replace(/\n{3,}/g, "\n\n")
+//     .trim();
+// };
 
 const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange }) => {
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
@@ -169,12 +170,15 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
   // Renders article content with sentence highlighting and entity underlining
   const renderContentWithHighlights = () => {
     if (!article?.content) return <em>No content available.</em>;
+    const plainText = article.content;
 
-    const plainText = stripMarkdown(article.content);
-    const sentenceRegex = /[^.!?]+[.!?]+|[^.!?]+$/g;
-    const sentences = plainText.match(sentenceRegex) || [plainText];
+    const parts = plainText.split(/([.!?]+\s+)/);
+    const sentences = [];
+    for (let i = 0; i < parts.length; i += 2) {
+      if (parts[i]) sentences.push(parts[i] + (parts[i + 1] || ''));
+    }
 
-    return sentences.map((sentence, sIdx) => (
+    return (sentences.length ? sentences : [plainText]).map((sentence, sIdx) => (
       <span key={`s-${sIdx}`} className={getSentenceClass(sentence)}>
         {splitByEntities(sentence).map((part, pIdx) =>
           typeof part === "string" ? (
