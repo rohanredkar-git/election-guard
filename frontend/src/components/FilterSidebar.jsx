@@ -1,4 +1,5 @@
 import MultiCheckboxList from "./MultiCheckboxList";
+import { COUNTRY_NAMES } from "../utils/countryNames";
 
 /**
  * FilterSidebar is a component on the DashboardPage that allows the user to filter articles displayed
@@ -9,7 +10,7 @@ const FilterSidebar = ({
   nProvider, setNProvider,
   nProviders, countries,
   scoreRange, setScoreRange,
-  onApplyFilter, COUNTRY_NAMES
+  onApplyFilter
 }) => (
   <aside className="sidebar">
     <p className="sidebar__heading">Filters</p>
