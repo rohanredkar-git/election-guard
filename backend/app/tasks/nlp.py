@@ -58,21 +58,18 @@ _NOISE_PATTERNS = [
 _TOPIC_HYPOTHESES = {
     "factual news reporting":     "reports verifiable facts with sources",
     "opinion piece":              "expresses the author's personal opinion",
-    "satire":                     "is humor or satire not meant to be taken literally",
     "misleading reporting":       "presents facts in a misleading way",
     "fabricated content":         "contains invented or false information",
-    "conspiracy content":         "promotes a conspiracy theory",
 }
 
 _HYPOTHESIS_PHRASES = list(_TOPIC_HYPOTHESES.values())
 _PHRASE_TO_NAME = {v: k for k, v in _TOPIC_HYPOTHESES.items()}
 
-_RISKY = {"misleading reporting", "fabricated content", "conspiracy content"}
-_SAFE  = {"factual news reporting", "opinion piece", "satire"}
+_RISKY = {"misleading reporting", "fabricated content"}
+_SAFE  = {"factual news reporting", "opinion piece"}
 _WEIGHTS = {
     "misleading reporting": 0.8,
-    "fabricated content":   0.8,
-    "conspiracy content":   1.0,
+    "fabricated content":   1.0,
 }
 
 _ATTRIBUTION_VERBS = {
@@ -137,6 +134,10 @@ def _clean_text(text):
     for pattern in _NOISE_PATTERNS:
         text = re.sub(pattern, "", text, flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", text).strip()
+
+def sentence_splitting(text):
+    doc = _nlp(text)
+    return [sent.text_with_ws for sent in doc.sents]
 
 def normalize_score(score: float) -> dict:
     """
@@ -327,7 +328,7 @@ def _analyze(title, content):
     """
     clean_content = _clean_text(content)
     high_risk_sentences_sent = {"Positive": [], "Negative": []}
-    sentences = re.split(r"(?<=[.!?])\s+", clean_content)
+    sentences = sentence_splitting(clean_content)
     sent_results = pipe(sentences)
     scored = []
     for idx, result in enumerate(sent_results):
@@ -442,6 +443,7 @@ def _analyze(title, content):
         "linguistic": {
             "high_risk_sentiment_sentences": high_risk_sentences_sent,
         },
+        "sentences_splitted" : sentences,
     }
 
 

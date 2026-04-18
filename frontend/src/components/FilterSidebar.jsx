@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import MultiCheckboxList from "./MultiCheckboxList";
 import ScoreBadge from "./ScoreBadge";
-import { COUNTRY_NAMES } from "../utils/countryNames";
 
 const API_BASE = "http://localhost:5000";
 
@@ -15,7 +14,8 @@ const FilterSidebar = ({
   nProvider, setNProvider,
   nProviders, countries,
   scoreRange, setScoreRange,
-  onApplyFilter
+  onApplyFilter,
+  COUNTRY_NAMES,
 }) => {
   const [outletStats, setOutletStats] = useState({});
 

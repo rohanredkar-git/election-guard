@@ -652,7 +652,7 @@
 }
 
 .article-detail__sentence {
-  display: inline;
+  display: block;
 }
 
 .article-detail__sentence--high-risk {
