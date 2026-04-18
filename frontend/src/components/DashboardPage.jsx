@@ -1,17 +1,24 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { ShieldAlert } from "lucide-react";
 import axios from "axios";
 
-import useArticles from "../hooks/useArticles";
+import { useArticlesContext } from "../context/ArticlesContext";
 import NavBar from "./NavBar";
 import FilterSidebar from "./FilterSidebar";
 import ArticleCard from "./ArticleCard";
 
 const API_BASE = "http://localhost:5000";
 
+/**
+ * DashboardPage is the "home page" when the user is already logged in or registered.
+ * It displays a paginated list of articles in the form of ArticleCards that are ingested regularly.
+ * Users have the freedom to explore and analyse these articles through filtering, bookmarking, searching
+ * and/or viewing particular articles with optional in-depth vulnerability analysis.
+ */
 const DashboardPage = () => {
   const [articles, setArticles] = useState([]);
   const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
+  const [totalPages, setTotalPages] = useState(1);
 
   const {
     inputValue, setInputValue, handleKeyDown,
@@ -19,9 +26,33 @@ const DashboardPage = () => {
     countries, nProvider, setNProvider, nProviders,
     scoreRange, setScoreRange,
     filterVersion, applyFilter,
-    sort, setSort, COUNTRY_NAMES
-  } = useArticles();
+    sort, setSort,
+    currentPage, setCurrentPage,
+    COUNTRY_NAMES,
+  } = useArticlesContext();
 
+  // Helper for pagination functionality
+  const getPageRange = (current, total) => {
+    const delta = 2; // pages shown on each side of current
+    const range = [];
+
+    const left = Math.max(2, current - delta);
+    const right = Math.min(total - 1, current + delta);
+
+    range.push(1); // always show first page
+
+    if (left > 2) range.push("..."); // left ellipsis
+
+    for (let i = left; i <= right; i++) range.push(i);
+
+    if (right < total - 1) range.push("..."); // right ellipsis
+
+    if (total > 1) range.push(total); // always show last page
+
+    return range;
+  };
+
+  // Render bookmarked articles on mount
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
@@ -33,16 +64,38 @@ const DashboardPage = () => {
     }
   }, []);
 
+  /**
+   * Render articles list on mount and re-render whenever query, filterVersion, sort, or currentPage changes.
+   * country, nProvider, scoreRange are intentionally excluded — they are read at fetch time but only applied when filterVersion increments (Apply Filter button).
+   */
   useEffect(() => {
     const getArticles = async () => {
       console.log(country)
       const res = await axios.get(`${API_BASE}/search`, {
-        params: { q: query, country, nProvider, minScore: scoreRange[0], maxScore: scoreRange[1], sort },
+        params: {
+            q: query,
+            "country[]": country,
+            "nProvider[]": nProvider,
+            minScore: scoreRange[0],
+            maxScore: scoreRange[1],
+            sort,
+            page: currentPage,
+          },
+        paramsSerializer: (params) => {
+          return Object.entries(params)
+            .flatMap(([key, value]) =>
+              Array.isArray(value)
+                ? value.map((v) => `${encodeURIComponent(key)}=${encodeURIComponent(v)}`)
+                : [`${encodeURIComponent(key)}=${encodeURIComponent(value)}`]
+            )
+            .join("&");
+        },
       });
-      setArticles(res.data);
+      setArticles(res.data.results);
+      setTotalPages(Math.ceil(res.data.total / res.data.per_page));
     };
     getArticles();
-  }, [query, filterVersion, sort]);
+  }, [query, filterVersion, sort, currentPage]);
 
   return (
     <div className="dashboard">
@@ -111,6 +164,39 @@ const DashboardPage = () => {
                   </p>
                 )}
               </div>
+              {totalPages > 1 && (
+                <div className="pagination">
+                  <button
+                    className="pagination__btn"
+                    onClick={() => setCurrentPage((p) => p - 1)}
+                    disabled={currentPage === 1}
+                  >
+                    Previous
+                  </button>
+
+                  {getPageRange(currentPage, totalPages).map((page, i) =>
+                    page === "..." ? (
+                      <span key={`ellipsis-${i}`} className="pagination__ellipsis">…</span>
+                    ) : (
+                      <button
+                        key={page}
+                        className={`pagination__btn ${currentPage === page ? "pagination__btn--active" : ""}`}
+                        onClick={() => setCurrentPage(page)}
+                      >
+                        {page}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    className="pagination__btn"
+                    onClick={() => setCurrentPage((p) => p + 1)}
+                    disabled={currentPage === totalPages}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
             </div>
           </main>
         </div>

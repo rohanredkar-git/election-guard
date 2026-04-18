@@ -5,6 +5,7 @@ from app import create_app
 from app.db import db
 from app.models import Article, ModelOutput
 from app.tasks.nlp import _analyze
+from app.tasks.ingest import strip_markdown
 
 app = create_app()
 
@@ -17,7 +18,11 @@ with app.app_context():
 
     for i, article in enumerate(articles, 1):
         print(f"[{i}/{len(articles)}] Analysing: {article.title[:60]}")
-        result = _analyze(article.title, article.content)
+        cleaned = strip_markdown(article.content)
+        if cleaned != article.content:
+            Article.query.filter_by(id=article.id).update({"content": cleaned})
+            db.session.commit()
+        result = _analyze(article.title, cleaned)
 
         ModelOutput.query.filter_by(
             article=article.id

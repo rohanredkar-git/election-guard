@@ -1,22 +1,25 @@
 import jwt
+import logging
 
 from flask import Blueprint, jsonify, request
-from sqlalchemy import select
+from sqlalchemy import select, func
 from app.db_access import get_article
 from app.models import Article, ModelOutput, NewsOutlet
 from app.db import db
 from app.user import toggle_bookmark
 from config import Config
 
-article_bp = Blueprint("articles", __name__, url_prefix="/articles")
+logger = logging.getLogger(__name__)
 
 article_bp = Blueprint("articles", __name__, url_prefix="/articles")
 
 
 @article_bp.route("/<int:article_id>", methods=["GET"])
 def fetch_article(article_id):
+    logger.info(f"Fetching article id={article_id}")
     result = get_article(article_id)
     if result is None:
+        logger.warning(f"Article not found id={article_id}")
         return "Article not found", 404
     return result, 200
 
@@ -42,6 +45,8 @@ def list_articles():
     per_page = min(request.args.get("per_page", 25, type=int), 25)
     offset = (page - 1) * per_page
 
+    total = db.session.execute(select(func.count()).select_from(Article)).scalar()
+
     stmt = (
         select(Article, ModelOutput, NewsOutlet)
         .join(ModelOutput, Article.id == ModelOutput.article)
@@ -51,6 +56,7 @@ def list_articles():
         .offset(offset)
     )
     rows = db.session.execute(stmt).all()
+    logger.info(f"Listing articles page={page} per_page={per_page} count={len(rows)}")
 
     grouped = {}
     for article, output, outlet in rows:
@@ -69,8 +75,9 @@ def list_articles():
                         "title": g["article"].title,
                         "content": g["article"].content,
                         "url": g["article"].url,
-                        "outlet": g["outlet"].name,
-                        "outputs": g["outputs"],
+                        "date": g["article"].date.isoformat() if g["article"].date else None,
+                        "nProvider": g["outlet"].name,
+                        "score": list(g["outputs"].values())[0], # matches article.score.score
                     }
                     for g in grouped.values()
                 ],
@@ -88,14 +95,18 @@ def set_bookmark(article_id):
     turnon = turnon.lower() == "true"
     authorisation_header = request.headers.get("Authorization")
     if authorisation_header is None:
+        logger.warning(f"Bookmark request missing auth token article_id={article_id}")
         return "Missing authorisation token", 401
     authorisation = authorisation_header.split(" ")
     if len(authorisation) != 2 or authorisation[0] != "Bearer":
+        logger.warning(f"Bookmark request malformed auth header article_id={article_id}")
         return "Invalid authorisation token", 401
     data = None
     try:
         data = jwt.decode(authorisation[1], Config.JWT_SECRET_KEY, algorithms="HS256")
     except:
+        logger.warning(f"Bookmark request invalid JWT article_id={article_id}")
         return "Invalid authorisation token", 401
+    logger.info(f"Bookmark toggled uid={data['uid']} article_id={article_id} on={turnon}")
     toggle_bookmark(data["uid"], article_id, turnon)
     return "OK", 200
