@@ -661,8 +661,24 @@
   border-radius: 3px;
 }
 
+.article-detail__link-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .article-detail__link {
   color: #27ccf5;
+}
+
+.article-detail__date {
+  font-size: 0.8rem;
+  color: #b6bcc4;
+}
+
+.article-card__date {
+  font-size: 0.75rem;
+  color: #b6bcc4;
 }
 
 /* Positive high-risk → green */

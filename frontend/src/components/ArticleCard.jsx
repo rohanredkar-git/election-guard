@@ -55,6 +55,11 @@ const ArticleCard = ({ article, initialBookmarked = false, onBookmarkChange }) =
 
       <div className="article-card__score">
         <ScoreBadge score={article.score.score} />
+        {article.date && (
+          <span className="article-card__date">
+            {new Date(article.date).toLocaleString()}
+          </span>
+        )}
         <button
           className={`bookmark-btn${bookmarked ? " bookmark-btn--active" : ""}`}
           onClick={handleBookmark}
