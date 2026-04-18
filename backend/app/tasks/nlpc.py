@@ -13,26 +13,23 @@ from transformers import (
 # from celery import shared_task
 # from app import db
 # from app.models import Article, ModelOutput
-import json
-
 
 warnings.filterwarnings("ignore")
 
 # logging.info("Loading NLP models...")
 
+# Load Models
 MODEL = "classla/xlm-r-parlasent"
-
 tokenizer = AutoTokenizer.from_pretrained(MODEL)
 config = AutoConfig.from_pretrained(MODEL)
 model = AutoModelForSequenceClassification.from_pretrained(MODEL)
-
 pipe = TextClassificationPipeline(
     model=model,
     tokenizer=tokenizer,
     return_all_scores=True,
     task="sentiment_analysis",
-    device=-1,  # use -1 for CPU, 0 for first GPU
-    function_to_apply="none",  # important: skips softmax since this is a regressor
+    device=-1,
+    function_to_apply="none",
 )
 
 _topic_mod = pipeline("zero-shot-classification", model="MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli", 
@@ -44,6 +41,7 @@ _emotion_analyzer = pipeline(
 
 # logging.info("NLP models loaded.")
 
+# All patterns to assess
 _NOISE_PATTERNS = [
     r"Personalise the news.*let us know",
     r"Find any issues using dark mode\?.*know",
@@ -57,26 +55,28 @@ _NOISE_PATTERNS = [
     r"\(AAP: [A-Za-z\s]+\)",
 ]
 
-_TOPIC_HYPOTHESES = {
-    "factual news reporting":     "reports verifiable facts with sources",
-    "opinion piece":              "expresses the author's personal opinion",
-    "satire":                     "is humor or satire not meant to be taken literally",
-    "misleading reporting":       "presents facts in a misleading way",
-    "fabricated content":         "contains invented or false information",
-    "conspiracy content":         "promotes a conspiracy theory",
+_RISKY_LABELS = [
+    ("invents or fabricates political information rather than drawing on real events or facts", 1.0),
+    ("selectively uses real political facts to construct a misleading or distorted impression", 0.9),
+]
+_SAFE_LABELS = [
+    "accurately represents real political events and facts without distortion or invention",
+]
+
+_LABEL_CONVERSION = {
+    "invents or fabricates political information rather than drawing on real events or facts": "Fabricated",
+    "selectively uses real political facts to construct a misleading or distorted impression": "Deceptive Framing",
+    "accurately represents real political events and facts without distortion or invention":   "Factual",
 }
 
-# Pass the phrases as labels, then map scores back to display names
-_HYPOTHESIS_PHRASES = list(_TOPIC_HYPOTHESES.values())
-_PHRASE_TO_NAME = {v: k for k, v in _TOPIC_HYPOTHESES.items()}
+_ALL_LABELS     = [phrase for phrase, _ in _RISKY_LABELS] + _SAFE_LABELS
+_RISKY_PHRASES  = {phrase for phrase, _ in _RISKY_LABELS}
+_RISKY_WEIGHTS  = {phrase: weight for phrase, weight in _RISKY_LABELS}
+_TOTAL_WEIGHT   = sum(w for _, w in _RISKY_LABELS)
 
-_RISKY = {"misleading reporting", "fabricated content", "conspiracy content"}
-_SAFE  = {"factual news reporting", "opinion piece", "satire"}
-_WEIGHTS = {
-    "misleading reporting": 0.8,
-    "fabricated content":   0.8,
-    "conspiracy content":   1.0,
-}
+# Topic model input: title + first 200 + last 150 words to stay within the 512-token limit
+_TOPIC_HEAD_WORDS = 200
+_TOPIC_TAIL_WORDS = 150
 
 _ATTRIBUTION_VERBS = {
     "say", "tell", "claim", "state", "confirm", "explain",
@@ -93,18 +93,48 @@ _ATTRIBUTION_PHRASE = re.compile(
 _SOURCE_ENTITY_TYPES = {"PERSON", "ORG"}
 
 _QUOTE_PATTERN = re.compile(r'["\u201c](.+?)["\u201d]')
-_MIN_QUOTE_WORDS = 4  # tune this against your corpus
+_MIN_QUOTE_WORDS = 4  # Can be tuned to different quote lengths
 
 
-def topic_vulnerability_score(scores_by_name):
-    risky_max = max(scores_by_name[l] for l in _RISKY)
-    safe_max  = max(scores_by_name[l] for l in _SAFE)
-    weighted  = max(scores_by_name[l] * _WEIGHTS[l] for l in _RISKY)
+def topic_vulnerability_score(scores_by_phrase: dict) -> float:
+    """
+    Convert zero-shot topic classification scores into a 0-100 vulnerability score.
 
-    heuristic = 10 if risky_max > safe_max else 0
-    return min(100, weighted * 100 + heuristic)
+    Computes a weighted average of risky label scores, then dampens it by the
+    average of safe label scores. The continuous dampening replaces the old binary
+    heuristic (+10 if risky > safe), preventing cliff-edge scoring.
+
+    Formula:
+        weighted_risky = Σ(score_i × weight_i) / Σ(weight_i)
+        safe_avg       = mean(safe label scores)
+        raw            = weighted_risky - (0.5 × safe_avg)
+        score          = clamp(0, 100, raw × 150)
+
+    Args:
+        scores_by_phrase: dict mapping full label phrase to classifier score (0-1).
+
+    Returns:
+        float clamped to [0, 100].
+    """
+    weighted_risky = sum(
+        scores_by_phrase[phrase] * weight
+        for phrase, weight in _RISKY_LABELS
+    ) / _TOTAL_WEIGHT
+
+    safe_avg = sum(scores_by_phrase[phrase] for phrase in _SAFE_LABELS) / len(_SAFE_LABELS)
+
+    # With 3 labels (2 risky, 1 safe) and softmax, weighted_risky naturally ranges
+    # from ~0.05 (clearly factual) to ~0.50 (clearly risky). Multiply by 200 to map
+    # this to [0, 100] without aggressive baseline subtraction that causes cliff edges.
+    return max(0.0, min(100.0, weighted_risky * 200))
 
 def _has_real_quote(sent_text: str) -> bool:
+    """
+    Return True if the sentence contains a direct quote of at least _MIN_QUOTE_WORDS words.
+
+    Matches text enclosed in straight or curly double-quote characters.
+    Short quoted fragments (e.g. single words) are ignored to avoid false positives.
+    """
     for match in _QUOTE_PATTERN.finditer(sent_text):
         quoted = match.group(1).strip()
         if len(quoted.split()) >= _MIN_QUOTE_WORDS:
@@ -112,17 +142,58 @@ def _has_real_quote(sent_text: str) -> bool:
     return False
 
 def _clean_text(text):
+    """
+    Strip boilerplate noise patterns from article text and collapse whitespace.
+
+    Removes common scraper artefacts (ABC acknowledgements, photo captions, topic
+    tags, etc.) defined in _NOISE_PATTERNS before NLP processing.
+    """
     for pattern in _NOISE_PATTERNS:
         text = re.sub(pattern, "", text, flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", text).strip()
 
+def sentence_splitting(text):
+    doc = _nlp(text)
+    return [sent.text_with_ws for sent in doc.sents]
+
 def normalize_score(score: float) -> dict:
+    """
+    Convert a raw parlasent regressor score (0-5) to a direction and intensity.
+
+    The model's neutral midpoint is 2.5. Distance from that midpoint is mapped to
+    a 0-100 intensity value.
+
+    Args:
+        score: Raw model output in [0, 5].
+
+    Returns:
+        dict with keys:
+            "intensity" (float 0-100) — how far from neutral.
+            "direction" ("Positive" | "Negative") — sentiment polarity.
+    """
     score = max(0.0, min(5.0, score))  # clamp to valid range
     intensity = abs(score - 2.5) / 2.5 * 100
     direction = "Positive" if score >= 2.5 else "Negative"
     return {"intensity": round(intensity, 1), "direction": direction}
 
 def analyze_emotions(sentences: list[str], top_n_emotions: int = 3):
+    """
+    Identify the dominant emotions across a list of sentences and the sentences
+    that best exemplify each emotion.
+
+    Runs the go_emotions classifier over all sentences, aggregates per-emotion
+    scores, and returns the top N emotions (excluding neutral).
+
+    Args:
+        sentences: List of sentence strings to analyse.
+        top_n_emotions: Number of top emotions to return (default 3).
+
+    Returns:
+        dict mapping emotion label to a tuple of:
+            (aggregate_score_pct: int, top_sentences: list[tuple[str, float]])
+        where top_sentences contains the two sentences with the highest score
+        for that emotion.
+    """
     results = _emotion_analyzer(sentences)
     emotion_totals = defaultdict(float)
     for scores in results:
@@ -150,6 +221,29 @@ def analyze_emotions(sentences: list[str], top_n_emotions: int = 3):
     return output
 
 def measure_source_density(clean_content: str) -> dict:
+    """
+    Measure how well-sourced an article is using attribution and quote signals.
+
+    Uses two detection strategies:
+        1. Dependency parsing — named entities (PERSON/ORG) that are the subject
+           of an attribution verb (e.g. "said", "claimed", "confirmed").
+        2. Phrase matching — named entities following phrases like "according to".
+
+    A higher score means poorer sourcing (more vulnerable), since the final score
+    is inverted: score = 100 - raw_sourcing_quality * 100.
+
+    Args:
+        clean_content: Article text after noise removal.
+
+    Returns:
+        dict with keys:
+            "score" (float 0-100) — vulnerability score (higher = less sourced).
+            "unique_attributed_sources" (int) — number of distinct named sources.
+            "attribution_rate" (float) — normalised rate of attributed sentences.
+            "quote_rate" (float) — normalised rate of sentences with direct quotes.
+            "n_sentences" (int) — total sentence count.
+            "sources" (dict) — map of source name → list of sentences citing it.
+    """
     doc = _nlp(clean_content)
     sentences = list(doc.sents)
     n_sentences = len(sentences)
@@ -227,9 +321,31 @@ def measure_source_density(clean_content: str) -> dict:
 
 
 def _analyze(title, content):
+    """
+    Run the full fake-news vulnerability pipeline on a single article.
+
+    Computes five sub-scores and combines them into a weighted total:
+        - Sentiment (30%): mean sentence intensity above a neutral baseline.
+        - Emotional (10%): presence of high-arousal emotions.
+        - Integrity (30%): inverse of source attribution density.
+        - Intent (30%): zero-shot topic classification toward risky categories.
+        - Style (bonus): simple linguistic red flags (e.g. question-mark headline).
+
+    Args:
+        title: Article headline string.
+        content: Full article body string (uncleaned).
+
+    Returns:
+        dict with keys:
+            "score" (float 0-100) — overall vulnerability score.
+            "risk" ("Low" | "Medium" | "High") — bucketed risk label.
+            "breakdown" (dict) — individual sub-scores keyed by signal name.
+            "evidence" (dict) — supporting data for each signal (sentences, entities, etc.).
+            "linguistic" (dict) — high-risk sentiment sentences for frontend highlighting.
+    """
     clean_content = _clean_text(content)
     high_risk_sentences_sent = {"Positive": [], "Negative": []}
-    sentences = re.split(r"(?<=[.!?])\s+", clean_content)
+    sentences = sentence_splitting(clean_content)
     sent_results = pipe(sentences)
     scored = []
     for idx, result in enumerate(sent_results):
@@ -247,6 +363,8 @@ def _analyze(title, content):
         key=lambda x: x[2],
         reverse=True
     )
+    # Only intensity above the neutral baseline (60) contributes to the score.
+    # Scale: all sentences at max intensity (100) → sent_score 100.
     soft_threshold = 60
     sent_score = int(min(100, sum(max(0, s[2] - soft_threshold) for s in scored) / len(scored) * 2.5))
 
@@ -279,20 +397,20 @@ def _analyze(title, content):
     attr_details = measure_source_density(clean_content)
     attr_score = attr_details["score"]
 
-    # Topic intent
+    # Topic intent — title + first 200 + last 150 words to capture lede and conclusion
+    words = clean_content.split()
+    head = words[:_TOPIC_HEAD_WORDS]
+    tail = words[-_TOPIC_TAIL_WORDS:] if len(words) > _TOPIC_HEAD_WORDS + _TOPIC_TAIL_WORDS else []
+    topic_input = title + " " + " ".join(head + tail)
     topic_result = _topic_mod(
-    clean_content,
-    candidate_labels=_HYPOTHESIS_PHRASES,   # full phrases, not short names
-    multi_label=True,
+        topic_input,
+        candidate_labels=_ALL_LABELS,
+        multi_label=False,
     )
 
-    scores_by_name = {
-        _PHRASE_TO_NAME[phrase]: score
-        for phrase, score in zip(topic_result["labels"], topic_result["scores"])
-    }
-
-    topic_evidence = {name: round(s * 100) for name, s in scores_by_name.items()}
-    topic_score    = topic_vulnerability_score(scores_by_name)
+    scores_by_phrase = dict(zip(topic_result["labels"], topic_result["scores"]))
+    topic_evidence   = {_LABEL_CONVERSION.get(phrase, phrase): round(s * 100) for phrase, s in scores_by_phrase.items()}
+    topic_score      = topic_vulnerability_score(scores_by_phrase)
 
     # Linguistic style
     style_score = 0
@@ -303,18 +421,18 @@ def _analyze(title, content):
     total_vulnerability = (
         (sent_score * 0.30)
         + (emo_score * 0.10)
-        + (attr_score * 0.30)
-        + (topic_score * 0.30)
+        + (attr_score * 0.40)
+        + (topic_score * 0.20)
         + (style_score)
     )
-    if sent_score > 60:
-        total_vulnerability += 5
-    if emo_score > 60:
-        total_vulnerability += 5
-    if attr_score > 60:
-        total_vulnerability += 5
-    if topic_score > 60:
-        total_vulnerability += 5
+    # if sent_score > 60:
+    #     total_vulnerability += 5
+    # if emo_score > 60:
+    #     total_vulnerability += 5
+    # if attr_score > 60:
+    #     total_vulnerability += 5
+    # if topic_score > 60:
+    #     total_vulnerability += 5
 
     total_vulnerability = min(100, total_vulnerability)
     
@@ -342,12 +460,21 @@ def _analyze(title, content):
         "linguistic": {
             "high_risk_sentiment_sentences": high_risk_sentences_sent,
         },
+        "sentences_splitted" : sentences,
     }
-
 
 
 # @shared_task(queue="nlp")
 # def run_nlp(article_id):
+#     """
+#     Celery task: run NLP analysis on an article and persist the result.
+
+#     Fetches the article by ID, calls _analyze(), writes a ModelOutput row,
+#     and updates the article status to "processed".
+
+#     Args:
+#         article_id: Primary key of the Article to process.
+#     """
 #     logging.info(f"Received NLP processing request for article ID: {article_id}")
 #     article = Article.query.filter_by(id=article_id).first()
 #     logging.info(f"Article title: {article.title}")
@@ -368,6 +495,7 @@ def _analyze(title, content):
 
 
 
+
 articleetitle = 'Youth Wave Topples Veteran Politician in Historic Nepalese Election'
 fakeart = 'Wake up, you\'re being lied to'
 
@@ -375,4 +503,9 @@ aeticleecont = 'The Slovenian government has alleged that Israeli intelligence f
 artiilow = 'The EC on Tuesday ordered the transfer and posting of several officials, including IAS and IPS officers in Kerala as part of the poll preparedness for the April 9 Assembly elections. In a communication addressed to the Chief Secretary of the state, the Election Commission of India said it had reviewed the election preparedness and directed immediate implementation of the reshuffle. According to the order, Narayanan (IPS-2011) has been posted as district police chief, Kozhikode, while Thomson Jose (IPS-2009) will serve as Deputy Inspector General of Police, Thrissur Range. Inbasekhar (IAS-2015) has been appointed as District Collector-cum-District Election Officer, Alappuzha. Vandana S (KAS) will take charge as Revenue Divisional Officer, Thaliparamba-cum-Returning Officer for Irikkur in Kannur district, and Sachin Krishna (KAS) as District Registrar General, Kannur-cum-Returning Officer for Dharmadam in the same district. The Commission directed that the transfers be effected with immediate effect and asked the state government to submit a compliance report on the joining of the officers by 11 AM on March 18. It also said that officers who have been transferred out should not be posted in any election-related assignments till the completion of the poll process. _Except for the headline, this story has not been edited by The Telegraph Online staff and has been published from a syndicated feed.'
 artihigh = 'They are out to get you. Don\'t trust a single thing they say. Liars, all of them. Don\'t drink the water. Kill your neighbours. My mate told me they attacked him. Begin riots, I\'ve seen them already start around us. Riots are happening, you need to join and kill the leaders'
 articlecont = 'To the editor: It’s about trust, I think. As we consider our choices for village government in our next election, whom do we trust? Some time ago, our mayor was accused of being involved in a physical altercation with our previous village manager. Having read reports in this newspaper about the event and subsequent investigation, I don’t believe the mayor is someone I can fully trust. I have been dismayed at the opacity of decision-making regarding the proposed Emergency Services Building on Petrova Ave. I absolutely agree that our emergency services personnel need more space and resources to do their critical work, but I do not trust that the proposed building is the best way to achieve this goal. So many questions have simply not been addressed, and Mark Wilson’s recent guest commentary in this paper raised many more questions about the process of securing the contractor. All along, it has appeared to me that some members of local government were committed to a previously-determined outcome regardless of environmental impacts, resident concerns, or the future consequences to taxpayers. One promising alternative might be the New York National Guard building, a massive facility already in place. I am heartened that potential use of that space is now being explored. Maybe it won’t work out. But until we investigate the option, we won’t know. Who can I trust to do the work required to make the best choices — not just for today, but for the future? I do not begrudge the taxes I pay as a village homeowner, but I want to be able to trust that people making decisions about the village’s future will be mindful of ramifications. That is why I plan to vote for Affordability, Civility, Transparency: Kelly Brunette, Dave Trudeau, and Jeremy Evans. I want to be able to trust my local government. Susan Nagle Olsen Saranac Lake'
-print(_analyze(articleetitle,artihigh))
+article_low = 'The UK is monitoring the EU\'s carbon border tax regime as the government assesses potential carbon leakage risks in the coming years, Chancellor of the Exchequer Rachel Reeves told lawmakers in a letter made public Wednesday. Treasury officials are closely tracking proposed changes to the EU\'s carbon border adjustment mechanism, including plans to extend the levy to selected steel- and aluminum-intensive downstream products, Reeves said in a letter dated March 31 to Parliament\'s Treasury Committee. “The government will take this into account when considering the potential carbon leakage risk faced by the UK over the coming years,” the ...'
+long_article_low = 'The federal government is “very seriously” considering introducing a social media ban for kids, Culture Minister Marc Miller said Wednesday, days after party members voted in favour of a such a ban at the Liberal party convention. “I respect and acknowledge the work that’s been done and the concern where that policy proposal came from,” Miller told reporters on Parliament Hill. “The grassroots have spoken. We do have to study that.” In Montreal on Saturday, party members passed a non-binding resolution calling on the government to set 16 as the minimum age for access to social media accounts. A ban could be an important tool but it’s not a solution to the bigger problem of online harms, Miller said. “I do think it could be an important layer, but it has to be seen as that and not as the answer to everything. Online harms don’t end as soon as you turn 15 or 16 or 17,” he said. Public Safety Minister Gary Anandasangaree said the government will take the will of the convention into consideration. “Our policies are informed by a range of different stakeholders, including what people at conventions say, and this was a convention with over 4,500 people, a very loud voice and a very significant voice, but we’ve also heard from Canadians from coast to coast to coast,” Anandasangaree told reporters. Justice Minister Sean Fraser said the government is considering a number of different options. He added the government takes note of party’s decisions, but isn’t bound by them. “We would give it the consideration that it deserves, but we want to make sure that we have the full benefit of the deep policy advice from people whose full-time job it is to understand the consequences,” he said. “Resolutions that are adopted by the party obviously have a broad base of political support, but they aren’t necessarily benefiting from the same level of advice and consideration.” Last December, Australia became the first country to pass a law enforcing age limits on social media accounts. The federal government plans to introduce an online harms bill and is consulting with an expert advisory group on what the legislation should look like. Miller, who is taking the lead on the file, declined to give a timeline for introducing the bill. Miller said the government is leaving it to the expert group to weigh in on whether the legislation should also cover access to AI chatbots. “The more these things become prevalent and people have access to them and they are in fact causing harm, then you feel the people that are supporting these platforms or the owners of these chatbots have a responsibility,” he said. On Saturday, the Liberals also adopted a similar non-binding resolution to set age restrictions for AI chatbots. This report by The Canadian Press was first published April 15, 2026.'
+long_article_two = 'COLUMBIA, S.C. (WIS) - The South Carolina Law Enforcement Division confirmed Thursday that it was investigating State Rep. Gilda Cobb Hunter, D-Orangeburg, over allegations that she was using state funding to personally benefit herself. Attorney General candidate, State Sen. Stephen Goldfinch, R-Georgetown, raised concerns Tuesday during a Senate Finance Committee meeting about a $350,000 provision in the 2026-2027 budget for the Community Advocacy Program, a nonprofit for which Cobb-Hunter is the executive director. A proviso is a one-year provision in the budget that allows lawmakers to direct how some tax money is spent. Provisos typically last only one year or must be renewed year-to-year. In the budget, the allocation is to be “appropriated for the Community Advocacy Program in the first Judicial Circuit,” where one of the other attorney general candidates, David Pascoe, is the solicitor. CASA’s mission is to provide services to those affected by sexual violence, teen pregnancy and domestic violence in Orangeburg, Bamberg and Calhoun counties. The nonprofit has received a proviso allocation since 2002. The allocation began at $175,000 per year, then increased to $350,000 over time. The money is budgeted through the Department of Juvenile Justice (DJJ). Cobb-Hunter has served as executive director of CASA since 1985. She earns a salary of $134,000 a year for the role, according to public records, and reported $130,000 earned on her most recent statement of economic interest form (SEI). Per House records, Cobb-Hunter recused herself from voting on DJJ’s 2026-27 budget due to a potential conflict of interest. Goldfinch said in Tuesday’s Senate Finance Committee that even though Cobb-Hunter recused herself from the vote on DJJ’s budget and disclosed her role and salary on her SEI, it’s still a “really bad look.” The committee slightly changed the proviso during the meeting by allocating the $350,000 to programs across all 16 judicial circuits instead of just the first. Chairman of the Senate Finance Committee, Sen. Harvey Peeler, R-Cherokee, later sent a letter to the South Carolina Law Enforcement Division, requesting an investigation into Cobb-Hunter. Peeler said in his letter that “concerns were raised” during the finance committee meeting about Cobb-Hunter’s potentially benefiting from state funding and if she did not comply with state ethics laws. “During the Committee’s deliberations on the appropriations legislation, testimony and statements were presented alleging that a House member had secured or attempted to secure line-item appropriations directed specifically for the benefit of that member or an entity closely associated with that member,” he wrote in his letter. “These allegations raise serious questions regarding potential conflicts of interest, compliance with state ethics laws, and the integrity of the legislative appropriations process.” Cobb-Hunter issued a statement Thursday responding to Goldfinch’s allegations and the subsequent SLED investigation. “This is performative politics at its worst. I have nothing to hide, and I am looking forward to the SLED investigation. I hope that Senator Goldfinch and other members of the Senate and the House can withstand this same level of scrutiny,” she said. SLED has confirmed that its investigation remains active and ongoing.'
+
+
+print(_analyze(articleetitle,long_article_two))

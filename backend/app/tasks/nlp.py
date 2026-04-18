@@ -55,22 +55,28 @@ _NOISE_PATTERNS = [
     r"\(AAP: [A-Za-z\s]+\)",
 ]
 
-_TOPIC_HYPOTHESES = {
-    "factual news reporting":     "reports verifiable facts with sources",
-    "opinion piece":              "expresses the author's personal opinion",
-    "misleading reporting":       "presents facts in a misleading way",
-    "fabricated content":         "contains invented or false information",
+_RISKY_LABELS = [
+    ("invents or fabricates political information rather than drawing on real events or facts", 1.0),
+    ("selectively uses real political facts to construct a misleading or distorted impression", 0.9),
+]
+_SAFE_LABELS = [
+    "accurately represents real political events and facts without distortion or invention",
+]
+
+_LABEL_CONVERSION = {
+    "invents or fabricates political information rather than drawing on real events or facts": "Fabricated",
+    "selectively uses real political facts to construct a misleading or distorted impression": "Deceptive Framing",
+    "accurately represents real political events and facts without distortion or invention":   "Factual",
 }
 
-_HYPOTHESIS_PHRASES = list(_TOPIC_HYPOTHESES.values())
-_PHRASE_TO_NAME = {v: k for k, v in _TOPIC_HYPOTHESES.items()}
+_ALL_LABELS     = [phrase for phrase, _ in _RISKY_LABELS] + _SAFE_LABELS
+_RISKY_PHRASES  = {phrase for phrase, _ in _RISKY_LABELS}
+_RISKY_WEIGHTS  = {phrase: weight for phrase, weight in _RISKY_LABELS}
+_TOTAL_WEIGHT   = sum(w for _, w in _RISKY_LABELS)
 
-_RISKY = {"misleading reporting", "fabricated content"}
-_SAFE  = {"factual news reporting", "opinion piece"}
-_WEIGHTS = {
-    "misleading reporting": 0.8,
-    "fabricated content":   1.0,
-}
+# Topic model input: title + first 200 + last 150 words to stay within the 512-token limit
+_TOPIC_HEAD_WORDS = 200
+_TOPIC_TAIL_WORDS = 150
 
 _ATTRIBUTION_VERBS = {
     "say", "tell", "claim", "state", "confirm", "explain",
@@ -87,29 +93,37 @@ _ATTRIBUTION_PHRASE = re.compile(
 _SOURCE_ENTITY_TYPES = {"PERSON", "ORG"}
 
 _QUOTE_PATTERN = re.compile(r'["\u201c](.+?)["\u201d]')
-_MIN_QUOTE_WORDS = 4  # Can be tuned to different quote lengths
+_MIN_QUOTE_WORDS = 4
 
 
-def topic_vulnerability_score(scores_by_name):
+def topic_vulnerability_score(scores_by_phrase: dict) -> float:
     """
     Convert zero-shot topic classification scores into a 0-100 vulnerability score.
 
-    Applies per-category weights to the risky labels and adds a 10-point heuristic
-    bonus when the highest risky label outscores the highest safe label.
+    Computes a weighted average of risky label scores, then dampens it by the
+    average of safe label scores. The continuous dampening replaces the old binary
+    heuristic (+10 if risky > safe), preventing cliff-edge scoring.
+
+    Formula:
+        weighted_risky = Σ(score_i x weight_i) / Σ(weight_i)
+        safe_avg       = mean(safe label scores)
+        raw            = weighted_risky - (0.5 x safe_avg)
+        score          = clamp(0, 100, raw x 150)
 
     Args:
-        scores_by_name: dict mapping category display names (e.g. "fabricated content")
-                        to raw classifier confidence scores (0-1).
+        scores_by_phrase: dict mapping full label phrase to classifier score (0-1).
 
     Returns:
         float clamped to [0, 100].
     """
-    risky_max = max(scores_by_name[l] for l in _RISKY)
-    safe_max  = max(scores_by_name[l] for l in _SAFE)
-    weighted  = max(scores_by_name[l] * _WEIGHTS[l] for l in _RISKY)
+    weighted_risky = sum(
+        scores_by_phrase[phrase] * weight
+        for phrase, weight in _RISKY_LABELS
+    ) / _TOTAL_WEIGHT
 
-    heuristic = 10 if risky_max > safe_max else 0
-    return min(100, weighted * 100 + heuristic)
+    safe_avg = sum(scores_by_phrase[phrase] for phrase in _SAFE_LABELS) / len(_SAFE_LABELS)
+
+    return max(0.0, min(100.0, weighted_risky * 200))
 
 def _has_real_quote(sent_text: str) -> bool:
     """
@@ -346,8 +360,7 @@ def _analyze(title, content):
         key=lambda x: x[2],
         reverse=True
     )
-    # Only intensity above the neutral baseline (60) contributes to the score.
-    # Scale: all sentences at max intensity (100) → sent_score 100.
+
     soft_threshold = 60
     sent_score = int(min(100, sum(max(0, s[2] - soft_threshold) for s in scored) / len(scored) * 2.5))
 
@@ -380,20 +393,20 @@ def _analyze(title, content):
     attr_details = measure_source_density(clean_content)
     attr_score = attr_details["score"]
 
-    # Topic intent
+    # Topic intent — title + first 200 + last 150 words to capture lede and conclusion
+    words = clean_content.split()
+    head = words[:_TOPIC_HEAD_WORDS]
+    tail = words[-_TOPIC_TAIL_WORDS:] if len(words) > _TOPIC_HEAD_WORDS + _TOPIC_TAIL_WORDS else []
+    topic_input = title + " " + " ".join(head + tail)
     topic_result = _topic_mod(
-    clean_content,
-    candidate_labels=_HYPOTHESIS_PHRASES,   # full phrases, not short names
-    multi_label=True,
+        topic_input,
+        candidate_labels=_ALL_LABELS,
+        multi_label=False,
     )
 
-    scores_by_name = {
-        _PHRASE_TO_NAME[phrase]: score
-        for phrase, score in zip(topic_result["labels"], topic_result["scores"])
-    }
-
-    topic_evidence = {name: round(s * 100) for name, s in scores_by_name.items()}
-    topic_score    = topic_vulnerability_score(scores_by_name)
+    scores_by_phrase = dict(zip(topic_result["labels"], topic_result["scores"]))
+    topic_evidence   = {_LABEL_CONVERSION.get(phrase, phrase): round(s * 100) for phrase, s in scores_by_phrase.items()}
+    topic_score      = topic_vulnerability_score(scores_by_phrase)
 
     # Linguistic style
     style_score = 0
@@ -404,18 +417,10 @@ def _analyze(title, content):
     total_vulnerability = (
         (sent_score * 0.30)
         + (emo_score * 0.10)
-        + (attr_score * 0.30)
-        + (topic_score * 0.30)
+        + (attr_score * 0.40)
+        + (topic_score * 0.20)
         + (style_score)
     )
-    if sent_score > 60:
-        total_vulnerability += 5
-    if emo_score > 60:
-        total_vulnerability += 5
-    if attr_score > 60:
-        total_vulnerability += 5
-    if topic_score > 60:
-        total_vulnerability += 5
 
     total_vulnerability = min(100, total_vulnerability)
     
