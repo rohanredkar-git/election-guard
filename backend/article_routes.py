@@ -75,6 +75,7 @@ def list_articles():
                         "title": g["article"].title,
                         "content": g["article"].content,
                         "url": g["article"].url,
+                        "date": g["article"].date.isoformat() if g["article"].date else None,
                         "nProvider": g["outlet"].name,
                         "score": list(g["outputs"].values())[0], # matches article.score.score
                     }

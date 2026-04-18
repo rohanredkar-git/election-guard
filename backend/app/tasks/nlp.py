@@ -18,12 +18,11 @@ warnings.filterwarnings("ignore")
 
 logging.info("Loading NLP models...")
 
+# Load Models
 MODEL = "classla/xlm-r-parlasent"
-
 tokenizer = AutoTokenizer.from_pretrained(MODEL)
 config = AutoConfig.from_pretrained(MODEL)
 model = AutoModelForSequenceClassification.from_pretrained(MODEL)
-
 pipe = TextClassificationPipeline(
     model=model,
     tokenizer=tokenizer,
@@ -42,6 +41,7 @@ _emotion_analyzer = pipeline(
 
 logging.info("NLP models loaded.")
 
+# All patterns to assess
 _NOISE_PATTERNS = [
     r"Personalise the news.*let us know",
     r"Find any issues using dark mode\?.*know",
@@ -90,7 +90,7 @@ _ATTRIBUTION_PHRASE = re.compile(
 _SOURCE_ENTITY_TYPES = {"PERSON", "ORG"}
 
 _QUOTE_PATTERN = re.compile(r'["\u201c](.+?)["\u201d]')
-_MIN_QUOTE_WORDS = 4  # tune this against your corpus
+_MIN_QUOTE_WORDS = 4  # Can be tuned to different quote lengths
 
 
 def topic_vulnerability_score(scores_by_name):

@@ -48,13 +48,13 @@ def fetch_search_results():
         )
 
     if sort == "oldest":
-        stmt = stmt.order_by(Article.id.asc())
+        stmt = stmt.order_by(Article.date.asc())
     elif sort == "highest_score":
         stmt = stmt.order_by(ModelOutput.outputs["score"].as_float().desc())
     elif sort == "lowest_score":
         stmt = stmt.order_by(ModelOutput.outputs["score"].as_float().asc())
     else:
-        stmt = stmt.order_by(Article.id.desc())
+        stmt = stmt.order_by(Article.date.desc())
 
     # count before applying limit/offset
     total = db.session.execute(select(func.count()).select_from(stmt.subquery())).scalar()
@@ -71,6 +71,7 @@ def fetch_search_results():
             "title":     a[0].title,
             "content":   a[0].content,
             "url":       a[0].url,
+            "date":      a[0].date,
             "score":     a[1].outputs,
             "nProvider": a[2].name,
         } for a in articles]

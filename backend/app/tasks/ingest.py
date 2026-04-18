@@ -131,6 +131,7 @@ def ingest_data():
 
             url = article["url"]
             title = article["title"]
+            date_of_article = article["publishedAt"]
             api_content = article["content"]
             logging.info(f"Processing article title:{title} url:{url}")
             cleaned_content = " ".join(
@@ -174,6 +175,7 @@ def ingest_data():
                 title=title,
                 content=scraped_content,
                 url=url,
+                date=date_of_article,
                 hash=article_hash,
                 news_outlet=source_id,
                 status="scraped",

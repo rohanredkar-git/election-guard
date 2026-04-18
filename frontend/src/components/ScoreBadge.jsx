@@ -2,13 +2,13 @@ import { useState, useEffect } from "react";
 import { scoreColor, scoreLabel } from "../utils/scoreHelpers";
 
 /** Diameter in pixels for each named size variant. */
-const SIZES = { sm: 80, md: 110, lg: 140 };
+const SIZES = { xs: 50, sm: 80, md: 110, lg: 140 };
 
 /** Font sizes for the score number at each size variant. */
 const FONT_SIZES = { sm: "1.1rem", md: "1.5rem", lg: "2rem" };
 
 /** Font sizes for the score label at each size variant. */
-const LABEL_SIZES = { sm: "0.55rem", md: "0.65rem", lg: "0.8rem" };
+const LABEL_SIZES = { xs: "0.35rem", sm: "0.55rem", md: "0.65rem", lg: "0.8rem" };
 
 /** The angle (degrees) at which the arc starts. */
 const START_ANGLE = 150;
