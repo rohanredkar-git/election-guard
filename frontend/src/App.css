@@ -664,12 +664,12 @@
 
 .article-detail__date {
   font-size: 0.8rem;
-  color: #64748b;
+  color: #b6bcc4;
 }
 
 .article-card__date {
   font-size: 0.75rem;
-  color: #64748b;
+  color: #b6bcc4;
 }
 
 /* Positive high-risk → green */
