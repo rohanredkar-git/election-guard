@@ -1,16 +1,12 @@
+import React from "react";
 import MultiCheckboxList from "./MultiCheckboxList";
-import { COUNTRY_NAMES } from "../utils/countryNames";
 
-/**
- * FilterSidebar is a component on the DashboardPage that allows the user to filter articles displayed
- * on the dashboard by country, news provider and score.
- */
 const FilterSidebar = ({
   country, setCountry,
   nProvider, setNProvider,
   nProviders, countries,
   scoreRange, setScoreRange,
-  onApplyFilter
+  onApplyFilter, COUNTRY_NAMES
 }) => (
   <aside className="sidebar">
     <p className="sidebar__heading">Filters</p>

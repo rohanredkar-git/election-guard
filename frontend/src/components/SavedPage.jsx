@@ -7,19 +7,12 @@ import ArticleCard from "./ArticleCard";
 
 const API_BASE = "http://localhost:5000";
 
-/**
- * SavedPage is where users can access their bookmarked articles, providing easy accessibility
- * to articles of interest. Users have the option to view the articles in more detail by navigating 
- * through the ArticleCards. Additionally, they can unbookmark articles that they no longer want and thes
- * changes are reflected on refresh of the page.
- */
 const SavedPage = () => {
   const navigate = useNavigate();
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Fetching saved articles from database on mount
   useEffect(() => {
     const fetchBookmarks = async () => {
       try {

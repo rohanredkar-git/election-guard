@@ -17,7 +17,6 @@ class Article(db.Model):
     title = db.Column(db.Text, nullable=False)
     content = db.Column(db.Text, nullable=False)
     url = db.Column(db.String(500))
-    date = db.Column(db.DateTime(timezone=True), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="pending")
     llm_report = db.Column(db.Text)
     news_outlet = db.Column(db.String, db.ForeignKey("news_outlets.id"))

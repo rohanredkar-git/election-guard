@@ -79,6 +79,7 @@ SQLAlchemy==2.0.48
 SQLAlchemy-Utils==0.42.1
 srsly==2.5.3
 sympy==1.14.0
+textblob==0.19.0
 thinc==8.3.13
 tokenizers==0.22.2
 torch==2.11.0

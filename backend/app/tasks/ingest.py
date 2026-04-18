@@ -9,13 +9,12 @@ import hashlib
 import logging
 from app.tasks.nlp import run_nlp
 from flask import current_app
-from sqlalchemy import or_, select
+from sqlalchemy import or_
 
 
 logging.basicConfig(level=logging.INFO)
 GNEWS_API_KEY = os.environ.get("GNEWS_API_KEY")
 FIRECRAWL_API_KEY = os.environ.get("FIRECRAWL_API_KEY")
-TARGET_NUM_ARTICLES = os.environ.get("TARGET_NUM_ARTICLES", 10)
 firecrawl_app = Firecrawl(api_key=FIRECRAWL_API_KEY)
 
 
@@ -51,34 +50,6 @@ def clean_content(content):
     return re.sub(r"\.\.\. \[\d+ chars\]$", "", content).strip()
 
 
-def strip_markdown(text):
-    # Remove fenced code blocks
-    text = re.sub(r"```[\s\S]*?```", "", text)
-    # Remove inline code
-    text = re.sub(r"`[^`]*`", "", text)
-    # Remove images
-    text = re.sub(r"!\[.*?\]\(.*?\)", "", text)
-    # Remove links, keep link text
-    text = re.sub(r"\[([^\]]*)\]\(.*?\)", r"\1", text)
-    # Remove headers
-    text = re.sub(r"^#{1,6}\s+", "", text, flags=re.MULTILINE)
-    # Remove bold/italic (*** ** * ___ __ _)
-    text = re.sub(r"(\*{1,3}|_{1,3})(.*?)\1", r"\2", text)
-    # Remove blockquotes
-    text = re.sub(r"^>\s?", "", text, flags=re.MULTILINE)
-    # Remove horizontal rules
-    text = re.sub(r"^[-*_]{3,}\s*$", "", text, flags=re.MULTILINE)
-    # Remove unordered list markers
-    text = re.sub(r"^\s*[-*+]\s+", "", text, flags=re.MULTILINE)
-    # Remove ordered list markers
-    text = re.sub(r"^\s*\d+\.\s+", "", text, flags=re.MULTILINE)
-    # Remove HTML tags
-    text = re.sub(r"<[^>]+>", "", text)
-    # Collapse multiple blank lines
-    text = re.sub(r"\n{3,}", "\n\n", text)
-    return text.strip()
-
-
 def hash_title_and_content(title, content):
     combined = title + content
     return hashlib.sha256(combined.encode()).hexdigest()
@@ -86,10 +57,10 @@ def hash_title_and_content(title, content):
 
 @shared_task
 def ingest_data():
-    target_new_articles = int(TARGET_NUM_ARTICLES)
+    target_new_articles = 10
     added_count = 0
     page = 1
-    max_pages = 10  # upper limit to prevent infinite loop in case of issues with API or lack of articles in GNEWS API
+    max_pages = 10  # upper imit to prevent infinite loop in case of issues with API or lack of articles
 
     while added_count < target_new_articles:
         if page > max_pages:
@@ -131,7 +102,6 @@ def ingest_data():
 
             url = article["url"]
             title = article["title"]
-            date_of_article = article["publishedAt"]
             api_content = article["content"]
             logging.info(f"Processing article title:{title} url:{url}")
             cleaned_content = " ".join(
@@ -143,11 +113,9 @@ def ingest_data():
             source_id = article["source"]["id"]
             article_hash = hash_title_and_content(cleaned_title, cleaned_content)
             logging.info("Generated hash for article: %s", article_hash)
-            existing = db.session.execute(
-                select(Article).where(
-                    or_(Article.hash == article_hash, Article.title == title)
-                )
-            ).scalar()
+            existing = Article.query.filter(
+                or_(Article.hash == article_hash, Article.title == title)
+            ).first()
             if existing:
                 logging.info("Article already exists, skipping.")
                 logging.info(f"title:{title} url:{url}")
@@ -157,11 +125,10 @@ def ingest_data():
             except Exception as e:
                 logging.error(f"Error occurred while scraping article: {e}")
                 continue
-            scraped_content = strip_markdown(scraped_content)
             logging.info(f"Successfully scraped article URL: {url}")
             source_name = article["source"]["name"]
             source_country = article["source"].get("country", "unknown")
-            outlet = db.session.get(NewsOutlet, source_id)
+            outlet = NewsOutlet.query.get(source_id)
             if not outlet:
                 outlet = NewsOutlet(
                     id=source_id, name=source_name, country=source_country
@@ -175,7 +142,6 @@ def ingest_data():
                 title=title,
                 content=scraped_content,
                 url=url,
-                date=date_of_article,
                 hash=article_hash,
                 news_outlet=source_id,
                 status="scraped",

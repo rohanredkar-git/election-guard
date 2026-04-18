@@ -1,3 +1,5 @@
+import React from "react";
+
 const MultiCheckboxList = ({ options, selected, onChange }) => {
   const toggle = (value) => {
     const next = selected.includes(value)

@@ -67,7 +67,6 @@ def get_article(article_id):
         "title":     article.title,
         "content":   article.content,
         "url":       article.url,
-        "date":      article.date.isoformat() if article.date else None,
         "score":     output.outputs,
         "nProvider": outlet.name,
     }

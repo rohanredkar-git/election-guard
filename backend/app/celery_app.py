@@ -1,4 +1,3 @@
-import os
 from celery import Celery, Task
 from app.db import db
 
@@ -26,7 +25,7 @@ def make_celery(app):
         beat_schedule={
             "fetch-articles-hourly": {
                 "task": "app.tasks.ingest.ingest_data",
-                "schedule": int(os.getenv("INGEST_SCHEDULE_SECONDS", 3600)),
+                "schedule": 3600,  # every hour
             }  # this should trigger the task on the default queue
         },
     )
