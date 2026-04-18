@@ -63,9 +63,9 @@ const ScoreRow = ({ label, value }) => (
 const BREAKDOWN_DIMENSIONS = [
   { key: "integrity", label: "Source Integrity",      weight: 30 },
   { key: "sentiment", label: "Non-Neutral Sentiment", weight: 30 },
-  { key: "intent",    label: "Intent Clarity",        weight: 25 },
+  { key: "intent",    label: "Intent Clarity",        weight: 30 },
   { key: "emotional", label: "Emotional Tone",        weight: 10 },
-  { key: "style",     label: "Writing Style",         weight: 5  },
+  // { key: "style",     label: "Writing Style",         weight: 5  },
 ];
 
 /**
