@@ -612,14 +612,14 @@
 
 .article-detail__tags {
   display: flex;
-  gap: 8px;
+  gap: 1px;
   flex-wrap: wrap;
 }
 
 .article-detail__meta_tags {
   display: flex;
   flex-direction: column;
-  margin-top: 12px;
+  margin-top: 1px;
   align-items: flex-start;
   color: #cbd5e1;
 }
@@ -627,11 +627,11 @@
 .article-detail__tag-row {
   display: flex;
   align-items: center;
-  margin-top: 6px;
+  margin-top: 20px;
 }
 
 .article-detail__tag-note {
-  margin-left: 6px;
+  margin-left: 1px;
   color: #666;
 }
 
@@ -652,6 +652,11 @@
 }
 
 .article-detail__sentence {
+  display: inline;
+}
+
+.article-detail__sentence::after {
+  content: "";
   display: block;
 }
 
@@ -686,6 +691,8 @@
   background-color: rgba(34, 197, 94, 0.25);
   border-bottom: 2px solid #16a34a;
   border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* Negative high-risk → red */
@@ -693,6 +700,8 @@
   background-color: rgba(239, 68, 68, 0.2);
   border-bottom: 2px solid #dc2626;
   border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* Emotions → yellow */
@@ -700,6 +709,8 @@
   background-color: rgba(234, 179, 8, 0.25);
   border-bottom: 2px solid #ca8a04;
   border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* Entities → red (softer than negative high-risk) */
@@ -707,6 +718,8 @@
   background-color: rgba(68, 79, 239, 0.12);
   border-bottom: 2px solid #2c45c5;
   border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 /* ─── Tags / Badges ────────────────────────────────────────────────────────── */
 

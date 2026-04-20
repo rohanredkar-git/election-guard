@@ -1,16 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { Bookmark } from "lucide-react";
-import { useNavigate } from "react-router";
 import axios from "axios";
 import ScoreBadge from "./ScoreBadge";
 import ScoreBreakdown from "./ScoreBreakdown";
 
-const ENTITY_TYPE_CLASS = {
-  PERSON: "entity--person",
-  ORG:    "entity--org",
-  GPE:    "entity--gpe",
-  DATE:   "entity--date",
-};
 const API_BASE = "http://localhost:5000";
 
 /**
@@ -226,19 +219,19 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
             {showHighlights && (
               <div className="article-detail__meta_tags">
                 <div className="article-detail__tag-row">
-                  <p className="article-detail__sentence--positive">Overtly Positive</p>
+                  <span className="article-detail__sentence--positive">Overtly Positive</span>
                   <span className="article-detail__tag-note"> - (Top 2)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <p className="article-detail__sentence--negative">Overtly Negative</p>
+                  <span className="article-detail__sentence--negative">Overtly Negative</span>
                   <span className="article-detail__tag-note"> - (Top 2)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <p className="article-detail__sentence--emotion">Emotionally Charged</p>
+                  <span className="article-detail__sentence--emotion">Emotionally Charged</span>
                   <span className="article-detail__tag-note"> - (Top 2 per emotion)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <p className="article-detail__sentence--entity">Explicit Sources</p>
+                  <span className="article-detail__sentence--entity">Explicit Sources</span>
                   <span className="article-detail__tag-note"> - (All)</span>
                 </div>
               </div>
