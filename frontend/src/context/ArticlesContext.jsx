@@ -52,8 +52,8 @@ export const ArticlesProvider = ({ children }) => {
         countries_set.add(element.country);
         news_prov_set.add(element.name);
       });
-      setCountries(["all", ...countries_set]);
-      setNProviders(["all", ...news_prov_set]);
+      setCountries(["all", ...[...countries_set].sort()]);
+      setNProviders(["all", ...[...news_prov_set].sort()]);
     };
     getFilterOptions();
   }, []);

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import MultiCheckboxList from "./MultiCheckboxList";
 import ScoreBadge from "./ScoreBadge";
+import { scoreColor } from "../utils/scoreHelpers";
 
 const API_BASE = "http://localhost:5000";
 
@@ -53,9 +54,17 @@ const FilterSidebar = ({
           // 👇 render provider name + avg score badge inline
           renderLabel={(name) => (
             <span className="sidebar__provider-row">
-              <span>{name}</span>
+              <span style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>{name}</span>
               {outletStats[name] !== undefined && (
-                <ScoreBadge score={Math.round(outletStats[name])} size="xs" />
+                <span
+                  style={{
+                    color: scoreColor(Math.round(outletStats[name])),
+                    fontSize: '1rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  {Math.round(outletStats[name])}
+                </span>
               )}
             </span>
           )}

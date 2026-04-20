@@ -213,9 +213,16 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
         <div className="article-detail__header">
           <div className="article-detail__meta">
             <h1 className="article-detail__headline">{article.title}</h1>
-            <a className="article-detail__link" href={article.url} target="_blank" rel="noreferrer">
-              Continue to article
-            </a>
+              <div className="article-detail__link-row">
+                <a className="article-detail__link" href={article.url} target="_blank" rel="noreferrer">
+                  Continue to article
+                </a>
+                {article.date && (
+                  <span className="article-detail__date">
+                    {new Date(article.date).toLocaleString()}
+                  </span>
+                )}
+              </div>
             {showHighlights && (
               <div className="article-detail__meta_tags">
                 <div className="article-detail__tag-row">
