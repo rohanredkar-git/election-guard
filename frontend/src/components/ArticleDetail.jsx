@@ -207,9 +207,9 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
           <div className="article-detail__meta">
             <h1 className="article-detail__headline">{article.title}</h1>
               <div className="article-detail__link-row">
-                <a className="article-detail__link" href={article.url} target="_blank" rel="noreferrer">
+                <button className="breakdown-toggle-btn breakdown-toggle-btn--active" onClick={() => window.open(article.url, "_blank", "noreferrer")}>
                   Continue to article
-                </a>
+                </button>
                 {article.date && (
                   <span className="article-detail__date">
                     {new Date(article.date).toLocaleString()}
@@ -256,7 +256,7 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
               className={`breakdown-toggle-btn ${showBreakdown ? "breakdown-toggle-btn--active" : ""}`}
               onClick={() => setShowBreakdown((v) => !v)}
             >
-              {showBreakdown ? "Show Article" : "Show Breakdown"}
+              {showBreakdown ? "Hide Breakdown" : "Show Breakdown"}
             </button>
           </div>
         </div>

@@ -804,8 +804,8 @@
   padding: 6px 14px;
   border-radius: 6px;
   border: 1.5px solid #3b82f6;
-  background: transparent;
-  color: #3b82f6;
+  background: #3b82f6;
+  color: #fff;
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
@@ -815,16 +815,16 @@
 }
  
 .breakdown-toggle-btn:hover {
-  background: #3b82f620;
+  background: #2563eb;
 }
  
 .breakdown-toggle-btn--active {
-  background: #3b82f6;
-  color: #fff;
+  background: transparent;
+  color: #3b82f6;
 }
  
 .breakdown-toggle-btn--active:hover {
-  background: #2563eb;
+  background: #3b82f620;
 }
  
 /* ─── Breakdown Layout ────────────────────────────────────────────────────── */
