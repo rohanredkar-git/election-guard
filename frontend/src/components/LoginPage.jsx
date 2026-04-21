@@ -48,6 +48,7 @@ const LoginPage = () => {
             className={`login-card__tab${mode === "login" ? " login-card__tab--active" : ""}`}
             onClick={() => { setMode("login"); setError(null); }}
             type="button"
+            data-testid="login-tab"
           >
             Login
           </button>
@@ -55,6 +56,7 @@ const LoginPage = () => {
             className={`login-card__tab${mode === "register" ? " login-card__tab--active" : ""}`}
             onClick={() => { setMode("register"); setError(null); }}
             type="button"
+            data-testid="register-tab"
           >
             Register
           </button>
@@ -62,8 +64,9 @@ const LoginPage = () => {
 
         <form className="login-form" onSubmit={handleSubmit}>
           <div className="login-form__group">
-            <label className="login-form__label">Username</label>
+            <label className="login-form__label" htmlFor="username">Username</label>
             <input
+              id="username"
               className="login-form__input"
               type="text"
               value={username}
@@ -73,8 +76,9 @@ const LoginPage = () => {
             />
           </div>
           <div className="login-form__group">
-            <label className="login-form__label">Password</label>
+            <label className="login-form__label" htmlFor="password">Password</label>
             <input
+              id="password"
               className="login-form__input"
               type="password"
               value={password}
@@ -86,7 +90,12 @@ const LoginPage = () => {
 
           {error && <p className="login-form__error">{error}</p>}
 
-          <button className="login-form__submit" type="submit" disabled={loading}>
+          <button
+            className="login-form__submit"
+            type="submit"
+            disabled={loading}
+            data-testid="login-submit"
+          >
             {loading ? "Please wait..." : mode === "login" ? "Login" : "Create account"}
           </button>
         </form>
