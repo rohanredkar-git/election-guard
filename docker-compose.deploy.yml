@@ -38,9 +38,12 @@ services:
     build: ./backend
     ports:
       - "5000:5000"
-    env_file: ./backend/.env
     environment:
       DB_HOST: db
+      DB_PORT: ${DB_PORT:-5432}
+      DB_USER: ${DB_USER:-username}
+      DB_PASSWORD: ${DB_PASSWORD:-password}
+      DB_NAME: ${DB_NAME:-articlesdb}
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/0
     depends_on:
