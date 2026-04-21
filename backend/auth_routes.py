@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify, request
 from app.user import login_user, register_user
-from app.error import UsernameAlreadyTaken
+from app.error import UsernameAlreadyTaken, ArticleNotFound, InvalidLoginCredentials
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
@@ -38,9 +38,12 @@ def login():
     password = data.get('password')
     if username is None or password is None:
         return 'Invalid input', 400
-    token = login_user(username, password)
-    if token is None:
-        return 'Invalid credentials', 401
+    try:
+        token = login_user(username, password)
+        if token is None:
+            return "Something went wrong", 500
+    except InvalidLoginCredentials as error:
+        return str(error), 401
     return jsonify({"token": token}), 200
 
 @auth_bp.route('/register', methods=['POST'])

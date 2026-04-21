@@ -1,6 +1,6 @@
 from app.db import global_engine, db
 from app.models import Article, NewsOutlet, ModelOutput
-from app.error import ArticleNotFound, UsernameAlreadyTaken
+from app.error import ArticleNotFound, UsernameAlreadyTaken, InvalidLoginCredentials
 from sqlalchemy import text, select
 from sqlalchemy.exc import IntegrityError
 
@@ -131,7 +131,6 @@ def get_user(username):
         - None: returned when database cannot find account matching username or returns more than one
         account for some reason (username should be enforced as unique in database)
     """
-    get_all_articles()
     with global_engine.connect() as conn:
         query = text(
             "SELECT u.id, u.password " "FROM users u " "WHERE u.username = :username"
@@ -141,7 +140,7 @@ def get_user(username):
         try:
             result = exe.one()
         except:
-            return None
+            raise InvalidLoginCredentials()
         result = {"id": result[0], "password_hash": result[1]}
         return result
     return None
@@ -182,7 +181,7 @@ def add_user(username, password_hash):
                 query, {"username": username, "password_hash": password_hash}
             )
         except IntegrityError:
-            raise UsernameAlreadyTaken
+            raise UsernameAlreadyTaken()
 
         conn.commit()
         result = exe.one()
@@ -207,7 +206,7 @@ def add_bookmark(user_id, article_id):
         try:
             conn.execute(query, {"user_id": user_id, "article_id": article_id})
         except IntegrityError:
-            return False
+            raise ArticleNotFound()
         conn.commit()
         return True
     return False

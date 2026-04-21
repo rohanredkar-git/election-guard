@@ -3,6 +3,7 @@ import bcrypt
 from datetime import datetime, timedelta, timezone
 from config import Config
 from app.db_access import get_user, add_user, check_bookmark, add_bookmark, del_bookmark
+from app.error import ArticleNotFound, UsernameAlreadyTaken, InvalidLoginCredentials
 
 
 def _generate_token(user_id):
@@ -34,7 +35,11 @@ def login_user(username, password):
     returns:
         - JWT token (string): authentication token containing user id and time to expiry
     """
-    user = get_user(username)
+    user = None
+    try:
+        user = get_user(username)
+    except InvalidLoginCredentials:
+        raise
     if user is None:
         return None
     if not bcrypt.checkpw(password.encode(), user["password_hash"].encode()):
@@ -55,7 +60,11 @@ def register_user(username, password):
         - string: JWT authentication token containing user id and time to expiry
     """
     password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
-    user = add_user(username, password_hash)
+    user = None
+    try:
+        user = add_user(username, password_hash)
+    except UsernameAlreadyTaken:
+        raise
     if user is None:
         return None
     return _generate_token(user["id"])
@@ -68,11 +77,13 @@ def toggle_bookmark(user_id, article_id, turnon):
     Parameters:
         - turnon (boolean): whether to add or remove the bookmark
     Exceptions:
-        - ArticleNotFound
-            - description: the article attempted to be bookmarked doesn't not exist
+        - ArticleNotFound: the article attempted to be bookmarked doesn't not exist
     """
     already_bookmarked = check_bookmark(user_id, article_id)
     if turnon and not already_bookmarked:
-        add_bookmark(user_id, article_id)
+        try:
+            add_bookmark(user_id, article_id)
+        except ArticleNotFound:
+            raise
     elif not turnon and already_bookmarked:
         del_bookmark(user_id, article_id)

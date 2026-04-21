@@ -105,7 +105,7 @@ def list_articles():
 @article_bp.route("/<int:article_id>/bookmark", methods=["PUT"])
 def set_bookmark(article_id):
     """
-    Verify a user's credentials and return a token if successful
+    Set or unset an article bookmark for a user
     ---
     headers:
         - Authorization (string):
@@ -121,12 +121,13 @@ def set_bookmark(article_id):
     responses:
         200:
             - description: bookmark success (this occurs even if bookmark is effectively unchanged)
+            or bookmark doesn't exist during deletion
         400:
             - description: bookmark failed due to invalid input (e.g. incorrect query parameters)
         401:
             - description: bookmark failed due to invalid user authentication token
         404:
-            - description: bookmark failed because article does not exist
+            - description: bookmark adding failed because article does not exist
         500:
             - description: unexpected server error
 
@@ -146,5 +147,8 @@ def set_bookmark(article_id):
         data = jwt.decode(authorisation[1], Config.JWT_SECRET_KEY, algorithms="HS256")
     except:
         return "Invalid authorisation token", 401
-    toggle_bookmark(data["uid"], article_id, turnon)
+    try:
+        toggle_bookmark(data["uid"], article_id, turnon)
+    except ArticleNotFound as error:
+        return str(error), 404
     return "OK", 200
