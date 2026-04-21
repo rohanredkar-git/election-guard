@@ -4,8 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import axios from "axios";
 import NavBar from "./NavBar";
 import ArticleDetail from "./ArticleDetail";
-
-const API_BASE = "http://localhost:5000";
+import API_BASE from "../config";
 
 /**
  * ArticlePage fetches and displays a single article by its ID.

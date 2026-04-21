@@ -1,8 +1,7 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import axios from "axios";
 import { COUNTRY_NAMES } from "../utils/countryNames";
-
-const API_BASE = "http://localhost:5000";
+import API_BASE from "../config";
 
 const ArticlesContext = createContext(null);
 

@@ -4,8 +4,7 @@ import { Bookmark, ArrowLeft } from "lucide-react";
 import axios from "axios";
 import NavBar from "./NavBar";
 import ArticleCard from "./ArticleCard";
-
-const API_BASE = "http://localhost:5000";
+import API_BASE from "../config";
 
 /**
  * SavedPage is where users can access their bookmarked articles, providing easy accessibility

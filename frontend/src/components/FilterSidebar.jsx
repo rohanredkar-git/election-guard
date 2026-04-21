@@ -3,8 +3,7 @@ import axios from "axios";
 import MultiCheckboxList from "./MultiCheckboxList";
 import ScoreBadge from "./ScoreBadge";
 import { scoreColor } from "../utils/scoreHelpers";
-
-const API_BASE = "http://localhost:5000";
+import API_BASE from "../config";
 
 /**
  * FilterSidebar is a component on the DashboardPage that allows the user to filter articles displayed

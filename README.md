@@ -1,19 +1,98 @@
 # capstone-project-26t1-9900-w09c-almond
 
-# Backend Setup & Running Guide
-
 ## Prerequisites
 
-- Python 3.12+
-- Docker & Docker Compose
-- Redis (via Docker)
-- PostgreSQL (via Docker)
+- [Docker](https://docs.docker.com/get-docker/) (v24+)
+- [Docker Compose](https://docs.docker.com/compose/install/) (v2.20+)
 
 ---
 
-## 1. Environment Setup
+## Deployment
 
-Create a `.env.dev` file in the `backend/` directory:
+### 1. Configure environment variables
+
+**Top-level `.env`** (next to `docker-compose.deploy.yml`) — controls the database:
+
+```env
+DB_USER=your_db_username
+DB_PASSWORD=your_db_password
+DB_NAME=articlesdb
+DB_PORT=5432
+REACT_APP_API_URL=http://your-server-address:5000
+```
+
+**`backend/.env`** — controls the application. Copy the example and fill in your values:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Then edit `backend/.env`:
+
+| Variable | Description |
+|---|---|
+| `FIRECRAWL_API_KEY` | API key for Firecrawl (article ingestion) |
+| `GNEWS_API_KEY` | API key for GNews (article ingestion) |
+| `JWT_SECRET_KEY` | Secret key for authentication — use a long random string |
+| `INGEST_SCHEDULE_SECONDS` | How often to fetch new articles in seconds (default: 3600, minimum recommended: 600) |
+| `TARGET_NUM_ARTICLES` | Number of articles to fetch per run (default: 10, maximum recommended: 25) |
+
+### 2. Start the application
+
+```bash
+docker compose -f docker-compose.deploy.yml up -d
+```
+
+On first run, Docker will build the images — this may take several minutes as it downloads the NLP model weights.
+
+### 3. Verify everything is running
+
+```bash
+docker compose -f docker-compose.deploy.yml ps
+```
+
+All services should show a status of `running`.
+
+### Services
+
+| Service | URL | Description |
+|---|---|---|
+| Frontend | http://localhost:3000 | Main web application |
+| Backend API | http://localhost:5000 | REST API |
+| Flower | http://localhost:5555 | Background task monitor |
+
+### Stopping the application
+
+```bash
+docker compose -f docker-compose.deploy.yml down
+```
+
+This stops all containers but preserves the database and model cache. To also delete all stored data:
+
+```bash
+docker compose -f docker-compose.deploy.yml down -v
+```
+
+### Updating to a new version
+
+```bash
+docker compose -f docker-compose.deploy.yml down
+docker compose -f docker-compose.deploy.yml up -d --build
+```
+
+---
+
+## Local Development
+
+### Prerequisites
+
+- Python 3.12+
+- Node.js 20+
+- Docker & Docker Compose (for database and Redis)
+
+### Backend setup
+
+**1. Create `backend/.env`:**
 
 ```env
 DB_USER=username
@@ -25,11 +104,10 @@ CELERY_BROKER_URL=redis://localhost:6379/0
 CELERY_RESULT_BACKEND=redis://localhost:6379/0
 GNEWS_API_KEY=your_key_here
 FIRECRAWL_API_KEY=your_key_here
+JWT_SECRET_KEY=your_secret_here
 ```
 
----
-
-## 2. Install Dependencies
+**2. Install dependencies:**
 
 ```bash
 cd backend
@@ -39,47 +117,34 @@ env\Scripts\activate         # Windows
 pip install -r requirements.txt
 ```
 
----
-
-## 3. Start Database & Redis
-
-Make sure to run from root directory
+**3. Start database and Redis:**
 
 ```bash
-cd ..
-docker-compose up -d
+docker compose up -d
 ```
 
-This starts:
-
-- PostgreSQL on port `5432`
-- Redis on port `6379`
-
----
-
-## 4. Run the Backend
-
-All commands should be run from the `backend/` directory with the virtual environment activated.
-
-**Terminal 1 — Flask server:**
+**4. Run the backend (three terminals from `backend/` with venv activated):**
 
 ```bash
+# Terminal 1 — Flask server
 python run.py
-```
 
-**Terminal 2 — Celery worker:**
-
-```bash
+# Terminal 2 — Celery worker
 celery -A celery_worker.celery_app worker --loglevel=info -Q ingestion,nlp
-```
 
-**Terminal 3 — Celery beat (scheduled tasks):**
-
-```bash
+# Terminal 3 — Celery beat
 celery -A celery_worker.celery_app beat --loglevel=info
 ```
 
-### Manually triggering the ingestion pipeline for testing purposes
+### Frontend setup
+
+```bash
+cd frontend
+npm install
+npm start
+```
+
+### Manually triggering ingestion
 
 ```bash
 cd backend

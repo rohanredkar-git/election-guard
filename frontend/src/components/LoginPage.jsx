@@ -2,8 +2,7 @@ import { useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { useNavigate, Navigate } from "react-router";
 import axios from "axios";
-
-const API_BASE = "http://localhost:5000";
+import API_BASE from "../config";
 
 const LoginPage = () => {
   const navigate = useNavigate();
