@@ -7,9 +7,41 @@ from app.db import db
 logger = logging.getLogger(__name__)
 
 search_bp = Blueprint('search', __name__, url_prefix='/search')
-#TODO: refactor this to work with pagnination for robustness
 @search_bp.route('', methods=['GET'])
 def fetch_search_results():
+    """
+    Search for an article given a number of parameters
+    query parameters:
+        q (string): string which matches a title or article body
+        country (list<string>): list of article countries of origin
+        nProvider (list<string>): list of article news provider sources
+        minScore (integer): the minimum overall score of articles to be found
+        maxScore (integer): the maximum overall score of articles to be found
+        sort (string): strategy to sort articles by
+        page (integer): the page number given 10 articles per page
+    responses:
+        200:
+            - description: retrieval successful, returns json object containing a list of article details
+            - response body:
+                - application/json:
+                    - schema: {
+                        page (integer): the page number
+                        per_page (integer): the number of articles on this page
+                        total (integer): total number of articles matching search parameters
+                        results (list<object>):
+                            - description: list containing article details of search results corresponding to page number
+                            - schema: {
+                                id (integer): the article id which has a bookmark,
+                                title (string): the corresponding article's title,
+                                content (string): the body of the article,
+                                url (string): the source url of the article
+                                date (string): date of article publication
+                                score (string): a json string containing score information for the breakdown
+                                nProvider (string): the name of the news outlet from which the article was sourced from
+                            }       
+        500:
+            - description: unexpected error
+    """
     query_text = request.args.get('q', '')
     # country_text = request.args.get('country', '')
     # news_provider_text = request.args.get('nProvider','')

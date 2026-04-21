@@ -18,8 +18,7 @@ def fetch_article(article_id):
     Retrieve an article along with its analysis
     ---
     path parameters:
-        article_id (integer):
-            - description: article id of article to retrieve
+        article_id (integer): article id of article to retrieve
     responses:
         200:
             - description: article retrieval successful, returns json object containing data
