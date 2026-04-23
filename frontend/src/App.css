@@ -160,6 +160,14 @@
   color: #60a5fa;
 }
 
+.saved-btn.active {
+  background: rgba(30, 41, 59, 0.4);
+  border-color: rgba(148, 163, 184, 0.1);
+  color: #64748b;        /* grayed-out text */
+  cursor: default;
+  pointer-events: none;  /* prevents hover effect while on the page */
+}
+
 .logout-btn {
   background: rgba(30, 41, 59, 0.7);
   border: 1px solid rgba(148, 163, 184, 0.2);
