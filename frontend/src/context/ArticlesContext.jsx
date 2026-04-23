@@ -1,18 +1,8 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import axios from "axios";
+import { COUNTRY_NAMES } from "../utils/countryNames";
 
 const API_BASE = "http://localhost:5000";
-
-export const COUNTRY_NAMES = {
-  gb: "United Kingdom",
-  in: "India",
-  fr: "France",
-  de: "Germany",
-  us: "United States",
-  au: "Australia",
-  ca: "Canada",
-  sg: "Singapore",
-};
 
 const ArticlesContext = createContext(null);
 
@@ -62,8 +52,8 @@ export const ArticlesProvider = ({ children }) => {
         countries_set.add(element.country);
         news_prov_set.add(element.name);
       });
-      setCountries(["all", ...countries_set]);
-      setNProviders(["all", ...news_prov_set]);
+      setCountries(["all", ...[...countries_set].sort()]);
+      setNProviders(["all", ...[...news_prov_set].sort()]);
     };
     getFilterOptions();
   }, []);

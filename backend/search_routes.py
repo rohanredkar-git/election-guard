@@ -7,13 +7,14 @@ from app.db import db
 logger = logging.getLogger(__name__)
 
 search_bp = Blueprint('search', __name__, url_prefix='/search')
-#TODO: refactor this to work with pagnination for robustness
 @search_bp.route('', methods=['GET'])
 def fetch_search_results():
+    """
+    GET /search
+    Returns each news article that matches the search, filter, and page query
+    """
     query_text = request.args.get('q', '')
-    # country_text = request.args.get('country', '')
-    # news_provider_text = request.args.get('nProvider','')
-    countries         = request.args.getlist('country[]')   # e.g. ?country=US&country=UK
+    countries         = request.args.getlist('country[]')
     news_providers    = request.args.getlist('nProvider[]')
     logger.info(f"Search request query={query_text!r} countries={countries} providers={news_providers}")
     min_score = int(request.args.get('minScore', '0'))

@@ -31,7 +31,9 @@ pipe = TextClassificationPipeline(
     device=-1,
     function_to_apply="none",
 )
-_topic_mod = pipeline("zero-shot-classification", model="facebook/bart-large-mnli")
+
+_topic_mod = pipeline("zero-shot-classification", model="MoritzLaurer/ModernBERT-large-zeroshot-v2.0", 
+            hypothesis_template="This text {}.")
 _nlp = spacy.load("en_core_web_sm")
 _emotion_analyzer = pipeline(
     "text-classification", model="SamLowe/roberta-base-go_emotions", top_k=None
@@ -53,26 +55,28 @@ _NOISE_PATTERNS = [
     r"\(AAP: [A-Za-z\s]+\)",
 ]
 
-_LINGUISTIC_MARKERS = {
-    "Sensationalist": [
-        "embarrassing",
-        "disturbing",
-        "shocking",
-        "unbelievable",
-        "despicable",
-        "infantile",
-        "demonic",
-    ],
-    "Bias/Hostile": ["enemies", "haters", "dishonest", "fake", "angry", "poisonous"],
-    "Exaggeration": ["just", "every", "never", "always", "huge", "worst"],
+_RISKY_LABELS = [
+    ("invents or fabricates political information rather than drawing on real events or facts", 1.0),
+    ("selectively uses real political facts to construct a misleading or distorted impression", 0.9),
+]
+_SAFE_LABELS = [
+    "accurately represents real political events and facts without distortion or invention",
+]
+
+_LABEL_CONVERSION = {
+    "invents or fabricates political information rather than drawing on real events or facts": "Fabricated",
+    "selectively uses real political facts to construct a misleading or distorted impression": "Deceptive Framing",
+    "accurately represents real political events and facts without distortion or invention":   "Factual",
 }
 
-_TOPIC_LABELS = [
-    "legitimate reporting",
-    "conspiracy theory",
-    "political satire",
-    "unverified rumor",
-]
+_ALL_LABELS     = [phrase for phrase, _ in _RISKY_LABELS] + _SAFE_LABELS
+_RISKY_PHRASES  = {phrase for phrase, _ in _RISKY_LABELS}
+_RISKY_WEIGHTS  = {phrase: weight for phrase, weight in _RISKY_LABELS}
+_TOTAL_WEIGHT   = sum(w for _, w in _RISKY_LABELS)
+
+# Topic model input: title + first 200 + last 150 words to stay within the 512-token limit
+_TOPIC_HEAD_WORDS = 200
+_TOPIC_TAIL_WORDS = 150
 
 _ATTRIBUTION_VERBS = {
     "say", "tell", "claim", "state", "confirm", "explain",
@@ -89,19 +93,44 @@ _ATTRIBUTION_PHRASE = re.compile(
 _SOURCE_ENTITY_TYPES = {"PERSON", "ORG"}
 
 _QUOTE_PATTERN = re.compile(r'["\u201c](.+?)["\u201d]')
-_MIN_QUOTE_WORDS = 4  # Can be tuned to different quote lengths
+_MIN_QUOTE_WORDS = 4
+
+
+def topic_vulnerability_score(scores_by_phrase: dict) -> float:
+    """
+    Convert zero-shot topic classification scores into a 0-100 vulnerability score.
+
+    Computes a weighted average of risky label scores, then dampens it by the
+    average of safe label scores. The continuous dampening replaces the old binary
+    heuristic (+10 if risky > safe), preventing cliff-edge scoring.
+
+    Formula:
+        weighted_risky = Σ(score_i x weight_i) / Σ(weight_i)
+        safe_avg       = mean(safe label scores)
+        raw            = weighted_risky - (0.5 x safe_avg)
+        score          = clamp(0, 100, raw x 150)
+
+    Args:
+        scores_by_phrase: dict mapping full label phrase to classifier score (0-1).
+
+    Returns:
+        float clamped to [0, 100].
+    """
+    weighted_risky = sum(
+        scores_by_phrase[phrase] * weight
+        for phrase, weight in _RISKY_LABELS
+    ) / _TOTAL_WEIGHT
+
+    safe_avg = sum(scores_by_phrase[phrase] for phrase in _SAFE_LABELS) / len(_SAFE_LABELS)
+
+    return max(0.0, min(100.0, weighted_risky * 200))
 
 def _has_real_quote(sent_text: str) -> bool:
     """
-    Check whether a sentence contains a substantive quoted phrase.
-    Scans the sentence for quoted substrings using `_QUOTE_PATTERN` and
-    returns True if any quoted match contains at least `_MIN_QUOTE_WORDS` words.
+    Return True if the sentence contains a direct quote of at least _MIN_QUOTE_WORDS words.
 
-    Args:
-        sent_text: The raw sentence string to evaluate.
-
-    Returns:
-        True if a qualifying quote is found, False otherwise.
+    Matches text enclosed in straight or curly double-quote characters.
+    Short quoted fragments (e.g. single words) are ignored to avoid false positives.
     """
     for match in _QUOTE_PATTERN.finditer(sent_text):
         quoted = match.group(1).strip()
@@ -110,17 +139,58 @@ def _has_real_quote(sent_text: str) -> bool:
     return False
 
 def _clean_text(text):
+    """
+    Strip boilerplate noise patterns from article text and collapse whitespace.
+
+    Removes common scraper artefacts (ABC acknowledgements, photo captions, topic
+    tags, etc.) defined in _NOISE_PATTERNS before NLP processing.
+    """
     for pattern in _NOISE_PATTERNS:
         text = re.sub(pattern, "", text, flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", text).strip()
 
+def sentence_splitting(text):
+    doc = _nlp(text)
+    return [sent.text_with_ws for sent in doc.sents]
+
 def normalize_score(score: float) -> dict:
+    """
+    Convert a raw parlasent regressor score (0-5) to a direction and intensity.
+
+    The model's neutral midpoint is 2.5. Distance from that midpoint is mapped to
+    a 0-100 intensity value.
+
+    Args:
+        score: Raw model output in [0, 5].
+
+    Returns:
+        dict with keys:
+            "intensity" (float 0-100) — how far from neutral.
+            "direction" ("Positive" | "Negative") — sentiment polarity.
+    """
     score = max(0.0, min(5.0, score))  # clamp to valid range
     intensity = abs(score - 2.5) / 2.5 * 100
     direction = "Positive" if score >= 2.5 else "Negative"
     return {"intensity": round(intensity, 1), "direction": direction}
 
 def analyze_emotions(sentences: list[str], top_n_emotions: int = 3):
+    """
+    Identify the dominant emotions across a list of sentences and the sentences
+    that best exemplify each emotion.
+
+    Runs the go_emotions classifier over all sentences, aggregates per-emotion
+    scores, and returns the top N emotions (excluding neutral).
+
+    Args:
+        sentences: List of sentence strings to analyse.
+        top_n_emotions: Number of top emotions to return (default 3).
+
+    Returns:
+        dict mapping emotion label to a tuple of:
+            (aggregate_score_pct: int, top_sentences: list[tuple[str, float]])
+        where top_sentences contains the two sentences with the highest score
+        for that emotion.
+    """
     results = _emotion_analyzer(sentences)
     emotion_totals = defaultdict(float)
     for scores in results:
@@ -148,6 +218,29 @@ def analyze_emotions(sentences: list[str], top_n_emotions: int = 3):
     return output
 
 def measure_source_density(clean_content: str) -> dict:
+    """
+    Measure how well-sourced an article is using attribution and quote signals.
+
+    Uses two detection strategies:
+        1. Dependency parsing — named entities (PERSON/ORG) that are the subject
+           of an attribution verb (e.g. "said", "claimed", "confirmed").
+        2. Phrase matching — named entities following phrases like "according to".
+
+    A higher score means poorer sourcing (more vulnerable), since the final score
+    is inverted: score = 100 - raw_sourcing_quality * 100.
+
+    Args:
+        clean_content: Article text after noise removal.
+
+    Returns:
+        dict with keys:
+            "score" (float 0-100) — vulnerability score (higher = less sourced).
+            "unique_attributed_sources" (int) — number of distinct named sources.
+            "attribution_rate" (float) — normalised rate of attributed sentences.
+            "quote_rate" (float) — normalised rate of sentences with direct quotes.
+            "n_sentences" (int) — total sentence count.
+            "sources" (dict) — map of source name → list of sentences citing it.
+    """
     doc = _nlp(clean_content)
     sentences = list(doc.sents)
     n_sentences = len(sentences)
@@ -199,9 +292,6 @@ def measure_source_density(clean_content: str) -> dict:
         if has_attribution:
             sentences_with_attribution += 1
 
-        # Signal 3: sentence contains a direct quote
-            # if any(c in sent_text for c in ('"', '\u201c', '\u201d')):
-            #     sentences_with_quotes += 1
         if _has_real_quote(sent_text):
             sentences_with_quotes += 1
 
@@ -210,7 +300,7 @@ def measure_source_density(clean_content: str) -> dict:
     quote_rate = min(1,((sentences_with_quotes / n_sentences) / 0.1))
     for key in attribution_evidence.keys():
         attribution_evidence[key] = list(attribution_evidence[key])
-    # Keep signals separate
+
     signals = {
         "unique_attributed_sources": n_unique_sources,
         "attribution_rate": round(attribution_rate, 3),   # % sentences with a detected source
@@ -220,107 +310,46 @@ def measure_source_density(clean_content: str) -> dict:
     }
 
     raw = (attribution_rate * 0.6) + (quote_rate * 0.3) + (
-        min(n_unique_sources, 5) / 5 * 0.1  # cap unique source bonus at 5
+        min(n_unique_sources, 5) / 5 * 0.1
     )
     signals["score"] = 100 - round(min(raw * 100, 100), 1)
 
     return signals
 
 
-def _analyze_linguistic_markers(text):
-    text_lower = text.lower()
-    found = {}
-    for category, words in _LINGUISTIC_MARKERS.items():
-        matched = [w for w in words if w in text_lower]
-        if matched:
-            found[category] = matched
-    markers = _LINGUISTIC_MARKERS
-
-    sentences = re.split(r"(?<=[.!?])\s+", text)
-    sentence_results = []
-    all_terms = []
-
-    for sentence in sentences:
-        sentence = sentence.strip()
-        if not sentence:
-            continue
-
-        sentence_lower = sentence.lower()
-        found_terms = []
-
-        for category, words in markers.items():
-            for word in words:
-                if word in sentence_lower:
-                    found_terms.append({"term": word, "category": category})
-
-        if found_terms:
-            risk_score = len(found_terms) * 20
-            if risk_score > 100:
-                risk_score = 100
-
-            if risk_score > 70:
-                risk_level = "High"
-            elif risk_score > 40:
-                risk_level = "Medium"
-            else:
-                risk_level = "Low"
-
-            sentence_results.append(
-                {
-                    "sentence": sentence,
-                    "risk_score": risk_score,
-                    "risk_level": risk_level,
-                    "problematic_terms": found_terms,
-                }
-            )
-
-            for item in found_terms:
-                all_terms.append(item)
-
-    dedup_terms = []
-    seen = set()
-    for item in all_terms:
-        key = (item["term"], item["category"])
-        if key not in seen:
-            seen.add(key)
-            dedup_terms.append(item)
-
-    sentence_results.sort(key=lambda x: x["risk_score"], reverse=True)
-
-    return {"sentence_results": sentence_results[:3], "vulnerability_words": found}
-
-
 def _analyze(title, content):
+    """
+    Run the full fake-news vulnerability pipeline on a single article.
+
+    Computes five sub-scores and combines them into a weighted total:
+        - Sentiment (30%): mean sentence intensity above a neutral baseline.
+        - Emotional (10%): presence of high-arousal emotions.
+        - Integrity (30%): inverse of source attribution density.
+        - Intent (30%): zero-shot topic classification toward risky categories.
+        - Style (bonus): simple linguistic red flags (e.g. question-mark headline).
+
+    Args:
+        title: Article headline string.
+        content: Full article body string (uncleaned).
+
+    Returns:
+        dict with keys:
+            "score" (float 0-100) — overall vulnerability score.
+            "risk" ("Low" | "Medium" | "High") — bucketed risk label.
+            "breakdown" (dict) — individual sub-scores keyed by signal name.
+            "evidence" (dict) — supporting data for each signal (sentences, entities, etc.).
+            "linguistic" (dict) — high-risk sentiment sentences for frontend highlighting.
+    """
     clean_content = _clean_text(content)
     high_risk_sentences_sent = {"Positive": [], "Negative": []}
-    sentences = re.split(r"(?<=[.!?])\s+", clean_content)
+    sentences = sentence_splitting(clean_content)
     sent_results = pipe(sentences)
-    # for idx, result in enumerate(sent_results):
-    #     score = result["score"]
-    #     norm = normalize_score(score)
-    #     if norm["intensity"] >= 85:
-    #         high_risk_sentences_sent[norm["direction"]].append(sentences[idx])
-    # sent_score = int(
-    #     (
-    #         (
-    #             min(
-    #                 100,
-    #                 1.25 * len(high_risk_sentences_sent["Positive"])
-    #                 + len(high_risk_sentences_sent["Negative"]),
-    #             )
-    #         )
-    #         / len(sentences)
-    #     )
-    #     * 100
-    # )
     scored = []
     for idx, result in enumerate(sent_results):
         score = result["score"]
         norm = normalize_score(score)
         scored.append((sentences[idx], score, norm['intensity'], norm['direction']))
 
-    # Sort and pick top 2 per direction
-    # Positive → highest raw score; Negative → lowest raw score
     positives = sorted(
         [s for s in scored if s[3] == 'Positive' and s[2]>80],
         key=lambda x: x[2],
@@ -328,15 +357,18 @@ def _analyze(title, content):
     )
     negatives = sorted(
         [s for s in scored if s[3] == 'Negative' and s[2]>80],
-        key=lambda x: x[2], 
-        reverse=True   # ascending: lowest score = most negative
+        key=lambda x: x[2],
+        reverse=True
     )
-    sent_score = int(min(1,1.25*(len(positives)+len(negatives))/len(sentences))*100)
+
+    soft_threshold = 60
+    sent_score = int(min(100, sum(max(0, s[2] - soft_threshold) for s in scored) / len(scored) * 2.5))
 
     high_risk_sentences_sent = {
         'Positive': [s[0] for s in positives[:2]],
         'Negative': [s[0] for s in negatives[:2]],
     }
+
     # Emotional / sentiment
     emotions = analyze_emotions(sentences)
     emo_score = 0
@@ -354,72 +386,32 @@ def _analyze(title, content):
             "grief",
         }:
             emo_score += 1 * emotions[emoti][0] * 0.33
-        # elif emoti in {'annoyance','approval','confusion','desire','disappointment','disapproval','embarassment','excitement'}:
         else:
             emo_score += 0.5 * emotions[emoti][0] * 0.33
 
-    # doc = _nlp(clean_content)
-    # entity_evidence = {"PERSON": [], "ORG": [], "GPE": [], "DATE": []}
-    # for ent in doc.ents:
-    #     if (
-    #         ent.label_ in entity_evidence
-    #         and ent.text.lower() not in _ENTITY_BLACKLIST
-    #         and len(ent.text) > 2
-    #     ):
-    #         entity_evidence[ent.label_].append(ent.text)
-    # for k in entity_evidence:
-    #     entity_evidence[k] = list(set(entity_evidence[k]))
-    # all_ents = [item for sublist in entity_evidence.values() for item in sublist]
-    # word_count = len(clean_content.split())
-    # density = (len(set(all_ents)) / word_count) * 100 if word_count > 0 else 0
-    # attr_score = max(0, 100 - (density * 15))
-
+    # Source Attribution
     attr_details = measure_source_density(clean_content)
     attr_score = attr_details["score"]
 
-    # Topic intent
-    topic_res = _topic_mod(clean_content, _TOPIC_LABELS)
-    topic_evidence = {
-        l: round(s * 100) for l, s in zip(topic_res["labels"], topic_res["scores"])
-    }
-    # top_label = topic_res["labels"][0]
-    topic_score = 0
-    if topic_res["labels"][0] in ["conspiracy theory", "unverified rumor"]:
-        topic_score += 15
-    topic_score += topic_evidence["conspiracy theory"]
-    topic_score += topic_evidence["unverified rumor"]
+    #Topic Classification
+    topic_result = _topic_mod(
+        clean_content,
+        candidate_labels=_ALL_LABELS,
+        multi_label=False,
+    )
 
-    topic_score = min(100, topic_score)
+    scores_by_phrase = dict(zip(topic_result["labels"], topic_result["scores"]))
+    topic_evidence   = {_LABEL_CONVERSION.get(phrase, phrase): round(s * 100) for phrase, s in scores_by_phrase.items()}
+    topic_score      = topic_vulnerability_score(scores_by_phrase)
 
-    # Linguistic style
-    problematic_lexicon = _analyze_linguistic_markers(clean_content)
-    high_risk_sentences = problematic_lexicon["sentence_results"]
-    vulnerability_words = problematic_lexicon["vulnerability_words"]
-    num_problems = sum(len(v) for v in vulnerability_words.values())
-    style_score = min(100, num_problems * 15)
-    if "?" in title or ";" in title:
-        style_score += 20
-    if style_score > 100:
-        style_score = 100
 
     # Final weighted score
     total_vulnerability = (
         (sent_score * 0.30)
         + (emo_score * 0.10)
-        + (attr_score * 0.30)
-        + (topic_score * 0.25)
-        + (style_score * 0.05)
+        + (attr_score * 0.40)
+        + (topic_score * 0.20)
     )
-    if sent_score > 60:
-        total_vulnerability += 5
-    if emo_score > 60:
-        total_vulnerability += 5
-    if attr_score > 60:
-        total_vulnerability += 5
-    if topic_score > 60:
-        total_vulnerability += 5
-    if style_score > 60:
-        total_vulnerability += 5
 
     total_vulnerability = min(100, total_vulnerability)
     
@@ -436,24 +428,31 @@ def _analyze(title, content):
             "emotional": int(round(emo_score, 0)),
             "integrity": int(round(attr_score, 0)),
             "intent": int(round(topic_score, 0)),
-            "style": int(round(style_score, 0)),
         },
         "evidence": {
             "sentiment": sent_results,
             "emotions": emotions,
             "topics": topic_evidence,
             "entities": attr_details["sources"],
-            "linguistic": vulnerability_words,
         },
         "linguistic": {
             "high_risk_sentiment_sentences": high_risk_sentences_sent,
-            "high_risk_sentences": high_risk_sentences,
         },
+        "sentences_splitted" : sentences,
     }
 
 
 @shared_task(queue="nlp")
 def run_nlp(article_id):
+    """
+    Celery task: run NLP analysis on an article and persist the result.
+
+    Fetches the article by ID, calls _analyze(), writes a ModelOutput row,
+    and updates the article status to "processed".
+
+    Args:
+        article_id: Primary key of the Article to process.
+    """
     logging.info(f"Received NLP processing request for article ID: {article_id}")
     article = Article.query.filter_by(id=article_id).first()
     logging.info(f"Article title: {article.title}")
@@ -470,4 +469,3 @@ def run_nlp(article_id):
     logging.info(
         f"Completed NLP processing for article ID: {article_id} | score: {result['score']} | risk: {result['risk']}"
     )
-

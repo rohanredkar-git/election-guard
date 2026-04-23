@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import { Bookmark } from "lucide-react";
 import axios from "axios";
 import ScoreBadge from "./ScoreBadge";
@@ -20,7 +20,7 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
   const [showBreakdown, setShowBreakdown] = React.useState(false);
   const [showHighlights, setShowHighlights] = React.useState(false);
 
-  // Fetch bookmark status from API on mount
+  // fetch bookmark status from API on mount
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) return;
@@ -32,24 +32,21 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
     }).catch(() => {});
   }, [article?.id]);
 
-  // --- Sentence highlight sets (memoised to avoid recomputation on re-render) ---
-
   const highRiskData = article?.score?.linguistic?.high_risk_sentiment_sentences || {};
-
-  const highRiskPositive = useMemo(() => new Set(
+  const highRiskPositive = new Set(
     Array.isArray(highRiskData.Positive)
       ? highRiskData.Positive.map((s) => s.trim().toLowerCase())
       : []
-  ), [highRiskData.Positive]);
-
-  const highRiskNegative = useMemo(() => new Set(
+  );
+  const highRiskNegative = new Set(
     Array.isArray(highRiskData.Negative)
       ? highRiskData.Negative.map((s) => s.trim().toLowerCase())
       : []
-  ), [highRiskData.Negative]);
+  );
 
-  const emotionSentenceSet = useMemo(() => new Set(
-    Object.values(article?.score?.evidence?.emotions || {}).flatMap((value) => {
+  const emotionsData = article?.score?.evidence?.emotions || {};
+  const emotionSentenceSet = new Set(
+    Object.values(emotionsData).flatMap((value) => {
       if (!Array.isArray(value)) return [];
       const pairs = value[1];
       if (!Array.isArray(pairs)) return [];
@@ -57,25 +54,18 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
         .filter((pair) => Array.isArray(pair) && pair[0])
         .map((pair) => pair[0].trim().toLowerCase());
     })
-  ), [article?.score?.evidence?.emotions]);
+  );
 
-  // --- Entity list (memoised) ---
+  const entitiesData = article?.score?.evidence?.entities || {};
+  const entityList = Object.entries(entitiesData).map(([text, sentences]) => ({
+    text,
+    typeClass: "entity--other",
+    sentenceSet: new Set(
+      (Array.isArray(sentences) ? sentences : Object.keys(sentences))
+        .map((s) => s.trim().toLowerCase())
+    ),
+  }));
 
-  const entityList = useMemo(() => {
-    const entitiesData = article?.score?.evidence?.entities || {};
-    return Object.entries(entitiesData).map(([text, sentences]) => ({
-      text,
-      typeClass: "entity--other",
-      sentenceSet: new Set(
-        (Array.isArray(sentences) ? sentences : Object.keys(sentences))
-          .map((s) => s.trim().toLowerCase())
-      ),
-    }));
-  }, [article?.score?.evidence?.entities]);
-
-  // --- Helpers ---
-
-  // Return CSS class string for a sentence based on its sentiment/emotion flag.
   const getSentenceClass = (sentence) => {
     if (!showHighlights) return "article-detail__sentence";
     const key = sentence.trim().toLowerCase();
@@ -90,14 +80,6 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
     return classes.join(" ");
   };
 
-  /**
-   * Splits a sentence into an array of plain strings and entity objects.
-   * Only entities whose associated sentence set contains this sentence is processed.
-   * This prevents false matches in unrelated sentences
-   * 
-   * @param {string} sentence 
-   * @returns {Array<string|{text: string, typeClass: string}>}
-   */
   const splitByEntities = (sentence) => {
     if (!entityList.length) return [sentence];
 
@@ -105,7 +87,6 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
     const relevantEntities = entityList.filter((e) => e.sentenceSet.has(sentenceKey));
     if (!relevantEntities.length) return [sentence];
 
-    // Sort by longest first so that overlapping entity names favour the longer match
     const sorted = [...relevantEntities].sort((a, b) => b.text.length - a.text.length);
     const pattern = sorted
       .map((e) => e.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
@@ -119,7 +100,6 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
     });
   };
 
-  // Toggle bookmark state and syncs with backend
   const handleBookmark = async (e) => {
     e.stopPropagation();
     const token = localStorage.getItem("token");
@@ -136,24 +116,27 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
     }
   };
 
-  // Renders article content with sentence highlighting and entity underlining
   const renderContentWithHighlights = () => {
-    if (!article?.content) return <em>No content available.</em>;
-    const plainText = article.content;
+    const sentences = article?.score?.sentences_splitted;
 
-    const parts = plainText.split(/([.!?]+\s+)/);
-    const sentences = [];
-    for (let i = 0; i < parts.length; i += 2) {
-      if (parts[i]) sentences.push(parts[i] + (parts[i + 1] || ''));
+    if (!sentences || !sentences.length) {
+      return <em>No content available.</em>;
     }
 
-    return (sentences.length ? sentences : [plainText]).map((sentence, sIdx) => (
+    return sentences.map((sentence, sIdx) => (
       <span key={`s-${sIdx}`} className={getSentenceClass(sentence)}>
         {splitByEntities(sentence).map((part, pIdx) =>
           typeof part === "string" ? (
             part
           ) : (
-            <span key={`e-${sIdx}-${pIdx}`} className={showHighlights ? `article-detail__sentence--entity ${part.typeClass}` : undefined}>
+            <span
+              key={`e-${sIdx}-${pIdx}`}
+              className={
+                showHighlights
+                  ? `article-detail__sentence--entity ${part.typeClass}`
+                  : undefined
+              }
+            >
               {part.text}
             </span>
           )
@@ -168,43 +151,39 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
         <div className="article-detail__header">
           <div className="article-detail__meta">
             <h1 className="article-detail__headline">{article.title}</h1>
-            <div className="article-detail__link-row">
-              <a className="article-detail__link" href={article.url} target="_blank" rel="noreferrer">
-                Continue to article
-              </a>
-              {article.date && (
-                <span className="article-detail__date">
-                  {new Date(article.date).toLocaleString()}
-                </span>
-              )}
-            </div>
-
-            {/* Highlights legend - shown when "Show Justification" button is clicked */}
+              <div className="article-detail__link-row">
+                <button className="breakdown-toggle-btn breakdown-toggle-btn--active" onClick={() => window.open(article.url, "_blank", "noreferrer")}>
+                  Continue to article
+                </button>
+                {article.date && (
+                  <span className="article-detail__date">
+                    {new Date(article.date).toLocaleString()}
+                  </span>
+                )}
+              </div>
             {showHighlights && (
               <div className="article-detail__meta_tags">
                 <div className="article-detail__tag-row">
-                  <p className="article-detail__sentence--positive">Overtly Positive</p>
+                  <span className="article-detail__sentence--positive">Overtly Positive</span>
                   <span className="article-detail__tag-note"> - (Top 2)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <p className="article-detail__sentence--negative">Overtly Negative</p>
+                  <span className="article-detail__sentence--negative">Overtly Negative</span>
                   <span className="article-detail__tag-note"> - (Top 2)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <p className="article-detail__sentence--emotion">Emotionally Charged</p>
+                  <span className="article-detail__sentence--emotion">Emotionally Charged</span>
                   <span className="article-detail__tag-note"> - (Top 2 per emotion)</span>
                 </div>
                 <div className="article-detail__tag-row">
-                  <p className="article-detail__sentence--entity">Explicit Sources</p>
+                  <span className="article-detail__sentence--entity">Explicit Sources</span>
                   <span className="article-detail__tag-note"> - (All)</span>
                 </div>
               </div>
             )}
           </div>
-
           <div className="article-detail__score">
             <ScoreBadge score={article.score.score} size="lg" />
-
             <button
               className={`bookmark-btn${bookmarked ? " bookmark-btn--active" : ""}`}
               onClick={handleBookmark}
@@ -212,19 +191,17 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
             >
               <Bookmark size={16} fill={bookmarked ? "currentColor" : "none"} />
             </button>
-
             <button
               className={`breakdown-toggle-btn ${showHighlights ? "breakdown-toggle-btn--active" : ""}`}
               onClick={() => setShowHighlights((v) => !v)}
             >
               {showHighlights ? "Hide Justification" : "Show Justification"}
             </button>
-
             <button
               className={`breakdown-toggle-btn ${showBreakdown ? "breakdown-toggle-btn--active" : ""}`}
               onClick={() => setShowBreakdown((v) => !v)}
             >
-              {showBreakdown ? "Show Article" : "Show Breakdown"}
+              {showBreakdown ? "Hide Breakdown" : "Show Breakdown"}
             </button>
           </div>
         </div>
@@ -240,3 +217,4 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
 };
 
 export default ArticleDetail;
+

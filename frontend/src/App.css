@@ -160,6 +160,14 @@
   color: #60a5fa;
 }
 
+.saved-btn.active {
+  background: rgba(30, 41, 59, 0.4);
+  border-color: rgba(148, 163, 184, 0.1);
+  color: #64748b;        /* grayed-out text */
+  cursor: default;
+  pointer-events: none;  /* prevents hover effect while on the page */
+}
+
 .logout-btn {
   background: rgba(30, 41, 59, 0.7);
   border: 1px solid rgba(148, 163, 184, 0.2);
@@ -462,6 +470,7 @@
 
 .sidebar__checkbox-item {
   display: flex;
+  justify-content: space-between;
   align-items: center;
   gap: 8px;
   cursor: pointer;
@@ -471,6 +480,14 @@
 
 .sidebar__checkbox-item input[type="checkbox"] {
   cursor: pointer;
+}
+
+.sidebar__provider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 0.5rem;
 }
 
 /* ─── ArticleCard ──────────────────────────────────────────────────────────── */
@@ -603,14 +620,14 @@
 
 .article-detail__tags {
   display: flex;
-  gap: 8px;
+  gap: 1px;
   flex-wrap: wrap;
 }
 
 .article-detail__meta_tags {
   display: flex;
   flex-direction: column;
-  margin-top: 12px;
+  margin-top: 1px;
   align-items: flex-start;
   color: #cbd5e1;
 }
@@ -618,11 +635,11 @@
 .article-detail__tag-row {
   display: flex;
   align-items: center;
-  margin-top: 6px;
+  margin-top: 20px;
 }
 
 .article-detail__tag-note {
-  margin-left: 6px;
+  margin-left: 1px;
   color: #666;
 }
 
@@ -644,6 +661,11 @@
 
 .article-detail__sentence {
   display: inline;
+}
+
+.article-detail__sentence::after {
+  content: "";
+  display: block;
 }
 
 .article-detail__sentence--high-risk {
@@ -677,6 +699,8 @@
   background-color: rgba(34, 197, 94, 0.25);
   border-bottom: 2px solid #16a34a;
   border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* Negative high-risk → red */
@@ -684,6 +708,8 @@
   background-color: rgba(239, 68, 68, 0.2);
   border-bottom: 2px solid #dc2626;
   border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* Emotions → yellow */
@@ -691,6 +717,8 @@
   background-color: rgba(234, 179, 8, 0.25);
   border-bottom: 2px solid #ca8a04;
   border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* Entities → red (softer than negative high-risk) */
@@ -698,6 +726,8 @@
   background-color: rgba(68, 79, 239, 0.12);
   border-bottom: 2px solid #2c45c5;
   border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 /* ─── Tags / Badges ────────────────────────────────────────────────────────── */
 
@@ -782,8 +812,8 @@
   padding: 6px 14px;
   border-radius: 6px;
   border: 1.5px solid #3b82f6;
-  background: transparent;
-  color: #3b82f6;
+  background: #3b82f6;
+  color: #fff;
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
@@ -793,16 +823,16 @@
 }
  
 .breakdown-toggle-btn:hover {
-  background: #3b82f620;
+  background: #2563eb;
 }
  
 .breakdown-toggle-btn--active {
-  background: #3b82f6;
-  color: #fff;
+  background: transparent;
+  color: #3b82f6;
 }
  
 .breakdown-toggle-btn--active:hover {
-  background: #2563eb;
+  background: #3b82f620;
 }
  
 /* ─── Breakdown Layout ────────────────────────────────────────────────────── */

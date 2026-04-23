@@ -61,11 +61,11 @@ const ScoreRow = ({ label, value }) => (
  * Defined outside the component to avoid recreation on each render.
  */
 const BREAKDOWN_DIMENSIONS = [
-  { key: "integrity", label: "Source Integrity",      weight: 30 },
+  { key: "integrity", label: "Source Integrity",      weight: 40 },
   { key: "sentiment", label: "Non-Neutral Sentiment", weight: 30 },
-  { key: "intent",    label: "Intent Clarity",        weight: 25 },
+  { key: "intent",    label: "Intent Clarity",        weight: 20 },
   { key: "emotional", label: "Emotional Tone",        weight: 10 },
-  { key: "style",     label: "Writing Style",         weight: 5  },
+  // { key: "style",     label: "Writing Style",         weight: 5  },
 ];
 
 /**
@@ -101,7 +101,7 @@ const ScoreBreakdown = ({ outputs }) => {
 
       {/* [1] Emotional model — score per detected emotion */}
       {evidence?.emotions && Object.keys(evidence.emotions).length > 0 && (
-        <Section title="[1] Emotional Model">
+        <Section title="[1] Top 3 Non-Neutral Emotions">
           {Object.entries(evidence.emotions).map(([emotion, val]) => (
             <ScoreRow key={emotion} label={emotion} value={val[0]} />
           ))}
@@ -110,7 +110,7 @@ const ScoreBreakdown = ({ outputs }) => {
 
       {/* [2] Topic model — score per detected topic */}
       {evidence?.topics && Object.keys(evidence.topics).length > 0 && (
-        <Section title="[2] Topic Model">
+        <Section title="[2] Use of Information">
           {Object.entries(evidence.topics).map(([topic, val]) => (
             <ScoreRow key={topic} label={topic} value={val} />
           ))}
@@ -119,7 +119,7 @@ const ScoreBreakdown = ({ outputs }) => {
 
       {/* [3] Entity model — list of all detected named entities */}
       {evidence?.entities && Object.keys(evidence.entities).length > 0 && (
-        <Section title="[3] Entity Model">
+        <Section title="[3] Sources">
           <TagList items={Object.keys(evidence.entities).map((k) => k.charAt(0).toUpperCase() + k.slice(1))} />
         </Section>
       )}
