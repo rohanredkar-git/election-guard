@@ -32,7 +32,7 @@ pipe = TextClassificationPipeline(
     function_to_apply="none",
 )
 
-_topic_mod = pipeline("zero-shot-classification", model="MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli", 
+_topic_mod = pipeline("zero-shot-classification", model="MoritzLaurer/ModernBERT-large-zeroshot-v2.0", 
             hypothesis_template="This text {}.")
 _nlp = spacy.load("en_core_web_sm")
 _emotion_analyzer = pipeline(
@@ -300,7 +300,7 @@ def measure_source_density(clean_content: str) -> dict:
     quote_rate = min(1,((sentences_with_quotes / n_sentences) / 0.1))
     for key in attribution_evidence.keys():
         attribution_evidence[key] = list(attribution_evidence[key])
-    # Keep signals separate
+
     signals = {
         "unique_attributed_sources": n_unique_sources,
         "attribution_rate": round(attribution_rate, 3),   # % sentences with a detected source
@@ -393,13 +393,9 @@ def _analyze(title, content):
     attr_details = measure_source_density(clean_content)
     attr_score = attr_details["score"]
 
-    # Topic intent — title + first 200 + last 150 words to capture lede and conclusion
-    words = clean_content.split()
-    head = words[:_TOPIC_HEAD_WORDS]
-    tail = words[-_TOPIC_TAIL_WORDS:] if len(words) > _TOPIC_HEAD_WORDS + _TOPIC_TAIL_WORDS else []
-    topic_input = title + " " + " ".join(head + tail)
+    #Topic Classification
     topic_result = _topic_mod(
-        topic_input,
+        clean_content,
         candidate_labels=_ALL_LABELS,
         multi_label=False,
     )
@@ -408,10 +404,6 @@ def _analyze(title, content):
     topic_evidence   = {_LABEL_CONVERSION.get(phrase, phrase): round(s * 100) for phrase, s in scores_by_phrase.items()}
     topic_score      = topic_vulnerability_score(scores_by_phrase)
 
-    # Linguistic style
-    style_score = 0
-    if "?" in title:
-        style_score += 5
 
     # Final weighted score
     total_vulnerability = (
@@ -419,7 +411,6 @@ def _analyze(title, content):
         + (emo_score * 0.10)
         + (attr_score * 0.40)
         + (topic_score * 0.20)
-        + (style_score)
     )
 
     total_vulnerability = min(100, total_vulnerability)
@@ -437,7 +428,6 @@ def _analyze(title, content):
             "emotional": int(round(emo_score, 0)),
             "integrity": int(round(attr_score, 0)),
             "intent": int(round(topic_score, 0)),
-            "style": int(round(style_score, 0)),
         },
         "evidence": {
             "sentiment": sent_results,

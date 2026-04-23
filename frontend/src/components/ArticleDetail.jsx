@@ -56,20 +56,6 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
     })
   );
 
-  // const entitiesData = article?.score?.evidence?.entities || {};
-  // const entityList = Object.entries(entitiesData).flatMap(([type, arr]) =>
-  //   Array.isArray(arr)
-  //     ? arr.map((text) => ({
-  //         text,
-  //         typeClass: ENTITY_TYPE_CLASS[type] || "entity--other",
-  //       }))
-  //     : []
-  // );
-  // const entitiesData = article?.score?.evidence?.entities || [];
-  // const entityList = entitiesData.map((text) => ({
-  //   text,
-  //   typeClass: "entity--other",
-  // }));
   const entitiesData = article?.score?.evidence?.entities || {};
   const entityList = Object.entries(entitiesData).map(([text, sentences]) => ({
     text,
@@ -94,23 +80,6 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
     return classes.join(" ");
   };
 
-  // const splitByEntities = (sentence) => {
-  //   if (!entityList.length) return [sentence];
-
-  //   const sorted = [...entityList].sort((a, b) => b.text.length - a.text.length);
-  //   const pattern = sorted
-  //     .map((e) => e.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-  //     .join("|");
-  //   const regex = new RegExp(`(${pattern})`, "gi");
-  //   const parts = sentence.split(regex);
-
-  //   return parts.map((part) => {
-  //     const match = sorted.find(
-  //       (e) => e.text.toLowerCase() === part.toLowerCase()
-  //     );
-  //     return match ? { text: part, typeClass: match.typeClass } : part;
-  //   });
-  // };
   const splitByEntities = (sentence) => {
     if (!entityList.length) return [sentence];
 
@@ -147,30 +116,6 @@ const ArticleDetail = ({ article, initialBookmarked = false, onBookmarkChange })
     }
   };
 
-  // const renderContentWithHighlights = () => {
-  //   if (!article?.content) return <em>No content available.</em>;
-  //   const plainText = article.content;
-
-  //   const parts = plainText.split(/([.!?]+\s+)/);
-  //   const sentences = [];
-  //   for (let i = 0; i < parts.length; i += 2) {
-  //     if (parts[i]) sentences.push(parts[i] + (parts[i + 1] || ''));
-  //   }
-
-  //   return (sentences.length ? sentences : [plainText]).map((sentence, sIdx) => (
-  //     <span key={`s-${sIdx}`} className={getSentenceClass(sentence)}>
-  //       {splitByEntities(sentence).map((part, pIdx) =>
-  //         typeof part === "string" ? (
-  //           part
-  //         ) : (
-  //           <span key={`e-${sIdx}-${pIdx}`} className={showHighlights ? `article-detail__sentence--entity ${part.typeClass}` : undefined}>
-  //             {part.text}
-  //           </span>
-  //         )
-  //       )}
-  //     </span>
-  //   ));
-  // };
   const renderContentWithHighlights = () => {
     const sentences = article?.score?.sentences_splitted;
 
