@@ -3,8 +3,7 @@ import { Bookmark } from "lucide-react";
 import { useNavigate } from "react-router";
 import axios from "axios";
 import ScoreBadge from "./ScoreBadge";
-
-const API_BASE = "http://localhost:5000";
+import API_BASE from "../config";
 
 /**
  * ArticleCard is a Card component that displays the article headline, a * brief summary of the article along with its overall vulnerability 

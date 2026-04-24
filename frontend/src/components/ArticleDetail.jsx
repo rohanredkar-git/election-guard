@@ -3,8 +3,7 @@ import { Bookmark } from "lucide-react";
 import axios from "axios";
 import ScoreBadge from "./ScoreBadge";
 import ScoreBreakdown from "./ScoreBreakdown";
-
-const API_BASE = "http://localhost:5000";
+import API_BASE from "../config";
 
 /**
  * ArticleDetail is a component that displays either the article headline and content, with the option to

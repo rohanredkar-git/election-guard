@@ -12,7 +12,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 from sqlalchemy_utils import create_database, database_exists
 from flask_cors import CORS
-
+from flask_migrate import Migrate
 
 def create_app():
     app = Flask(__name__)
@@ -22,7 +22,7 @@ def create_app():
 
     app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"poolclass": NullPool}
     db.init_app(app)
-
+    Migrate(app,db) #init for flask-migrate on the app.
     app.register_blueprint(article_bp)
     app.register_blueprint(search_bp)
     app.register_blueprint(outlets_bp)
