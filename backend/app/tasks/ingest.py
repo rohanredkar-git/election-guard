@@ -20,6 +20,20 @@ firecrawl_app = Firecrawl(api_key=FIRECRAWL_API_KEY)
 
 
 def scrape_article(url):
+    """
+    Scrapes the content of an article from a given URL using Firecrawl.
+
+    Verifies if the article is election-adjacent based on its content and predefined topics.
+
+    Args:
+        url (str): The URL of the article to scrape.
+
+    Returns:
+        str: The extracted plain text content of the article.
+
+    Raises:
+        Exception: If the article is not determined to be election-adjacent.
+    """
     logging.info(f"Scraping article at URL: {url}")
     data = firecrawl_app.scrape(
         url,
@@ -47,11 +61,35 @@ def scrape_article(url):
 
 
 def clean_content(content):
+    """
+    Cleans the article content snippet returned by the GNews API.
+
+    Removes the trailing ellipsis and character count (e.g., "... [2209 chars]").
+
+    Args:
+        content (str): The raw content snippet from the API.
+
+    Returns:
+        str: The cleaned content string.
+    """
     # strip off trailing ...[2209 chars] at end of each api content
     return re.sub(r"\.\.\. \[\d+ chars\]$", "", content).strip()
 
 
 def strip_markdown(text):
+    """
+    Removes Markdown formatting from the provided text.
+
+    Removes code blocks, inline code, images, links (keeping link text), headers,
+    bold/italic markers, blockquotes, horizontal rules, and list markers.
+    Also removes HTML tags and collapses multiple blank lines.
+
+    Args:
+        text (str): The Markdown-formatted text.
+
+    Returns:
+        str: The plain text version of the input.
+    """
     # Remove fenced code blocks
     text = re.sub(r"```[\s\S]*?```", "", text)
     # Remove inline code
@@ -80,12 +118,31 @@ def strip_markdown(text):
 
 
 def hash_title_and_content(title, content):
+    """
+    Generates a SHA-256 hash for the given title and content.
+
+    Used to uniquely identify articles and prevent duplicate ingestion.
+
+    Args:
+        title (str): The article title.
+        content (str): The article content (usually a cleaned snippet).
+
+    Returns:
+        str: The hex-encoded SHA-256 hash.
+    """
     combined = title + content
     return hashlib.sha256(combined.encode()).hexdigest()
 
 
 @shared_task
 def ingest_data():
+    """
+    Celery task to ingest new articles from the GNews API.
+
+    Iteratively fetches articles matching election-related keywords, checks for
+    duplicates in the database, scrapes full content for new articles,
+    and triggers downstream NLP processing.
+    """
     target_new_articles = int(TARGET_NUM_ARTICLES)
     added_count = 0
     page = 1
