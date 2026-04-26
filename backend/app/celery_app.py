@@ -1,3 +1,6 @@
+# Celery application factory.
+# Configures the Celery instance with Flask application context,
+# setting up brokers, backends, task queues, and periodic schedules.
 import os
 from celery import Celery, Task
 from app.db import db

@@ -1,3 +1,6 @@
+# SQLAlchemy database models.
+# Defines the schema for news outlets, articles, NLP analysis outputs, 
+# users, and their bookmarked articles.
 from app.db import db
 from datetime import datetime
 

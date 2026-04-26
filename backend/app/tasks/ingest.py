@@ -1,3 +1,6 @@
+# Handles the ingestion of news articles.
+# Fetches articles from the GNews API, scrapes full content using Firecrawl,
+# and triggers downstream NLP processing.
 from celery import shared_task
 from firecrawl import Firecrawl
 from app import db

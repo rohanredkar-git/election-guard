@@ -6,8 +6,10 @@ info:
 
     ### Features:
 
-    * Search for articles
+    * Search for articles with filters
     * Get article by ID
+    * User authentication and bookmarks
+    * News outlet statistics
   version: 1.0.0
 servers:
   - url: http://localhost:5000
@@ -15,18 +17,20 @@ tags:
   - name: articles
     description: Access articles and analysis data
   - name: search
-    description: Filter articles by keyword
+    description: Filter articles by keyword and metadata
+  - name: outlets
+    description: Access news outlet information and statistics
   - name: auth
     description: Log in and register user accounts
-  - name: bookmark
-    description: Add, remove and view bookmarks
+  - name: user
+    description: User-specific data like bookmarks
 paths:
   /articles/{articleId}:
     get:
       tags:
         - articles
       summary: Get article
-      description: Access injested article by ID including its contents, metadata and score.
+      description: Access ingested article by ID including its contents, metadata and score.
       operationId: getArticle
       parameters:
         - name: articleId
@@ -46,20 +50,101 @@ paths:
           description: Article not found
         '500':
           description: Unexpected error
+  /articles/{articleId}/bookmark:
+    put:
+      tags:
+        - user
+      summary: Bookmark an article
+      description: Bookmark an article with article id, authentication token should be in header
+      parameters:
+        - name: articleId
+          in: path
+          description: ID of article
+          required: true
+          schema:
+            type: integer
+        - name: on
+          in: query
+          required: true
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Invalid or missing token
+        '404':
+          description: Article not found
+        '500':
+          description: Unexpected error
+      security:
+        - bearerTokenAuthentication: []
   /search:
     get:
       tags:
         - search
       summary: Search for articles
-      description: Get articles filtered by keyword
+      description: Get articles filtered by keyword, country, and provider.
       operationId: searchQuery
       parameters:
-        - name: tags
+        - name: q
           in: query
           description: Keyword to filter by
-          required: true
           schema:
             type: string
+        - name: country[]
+          in: query
+          description: Filter by countries
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: nProvider[]
+          in: query
+          description: Filter by news providers
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: minScore
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: maxScore
+          in: query
+          schema:
+            type: integer
+            default: 100
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, oldest, highest_score, lowest_score]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '500':
+          description: Unexpected error
+  /outlets:
+    get:
+      tags:
+        - outlets
+      summary: List all news outlets
+      description: Retrieves a list of all news outlets in the database.
       responses:
         '200':
           description: Successful operation
@@ -68,9 +153,22 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/SearchResult'
-        '500':
-          description: Unexpected error
+                  $ref: '#/components/schemas/NewsOutlet'
+  /outlets/stats:
+    get:
+      tags:
+        - outlets
+      summary: Get outlet statistics
+      description: Returns each news outlet with its article count and average bias score.
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OutletStat'
   /auth/login:
     post:
       tags:
@@ -110,47 +208,20 @@ paths:
               $ref: '#/components/schemas/RegistrationDetails'
       responses:
         '200':
-          description: response message
+          description: Registration success
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/RegistrationResponse'
-        '409':
-          description: Username is already taken
+        '400':
+          description: Registration failed (e.g. duplicate username)
         '500':
           description: Unexpected error
-  /article/{articleId}/bookmark:
-    put:
-      tags:
-        - bookmark
-      summary: Bookmark an article
-      description: Bookmark an article with article id, authentication token should be in header
-      parameters:
-        - name: articleId
-          in: path
-          description: ID of article
-          required: true
-          schema:
-            type: integer
-        - name: on
-          in: query
-          required: true
-          schema:
-            type: boolean
-      responses:
-        '200':
-          description: OK
-        '403':
-          description: Invalid token
-        '500':
-          description: Unexpected error
-      security:
-        - bearerTokenAuthentication: []
   /user/bookmarks:
     get:
       tags:
-        - bookmark
-      summary: Get all user's bookmarked articles
+        - user
+      summary: Get user's bookmarked articles
       description: Get list of all user's bookmarked articles, authentication token should be in header
       responses:
         '200':
@@ -161,87 +232,107 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/SearchResult'
-        '403':
-          description: Invalid token
+        '401':
+          description: Invalid or missing token
         '500':
           description: Unexpected error
+      security:
+        - bearerTokenAuthentication: []
 components:
   schemas:
     Article:
       type: object
       properties:
+        id:
+          type: integer
         title:
           type: string
-          example: You won't believe what the brown fox did
-        news_outlet:
-          type: string
-          example: Sleepy Dog News
-        url:
-          type: string
-          example: https://sdn.com.au/1234
-        topic:
-          type: string
-          example: sleepy dog discrimination
-        date:
-          type: string
-          example: 1625309472.357246
         content:
           type: string
-          example: The quick brown fox jumps over the lazy dog...
-        report:
+        url:
           type: string
-          example: Vulnerable because ...
+        date:
+          type: string
+        nProvider:
+          type: string
         score:
-          type: number
-          example: 87.67
+          type: object
+    SearchResponse:
+      type: object
+      properties:
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchResult'
     SearchResult:
       type: object
       properties:
         id:
           type: integer
-          example: 10
         title:
           type: string
-          example: You won't believe what the brown fox did
-        topic:
+        content:
           type: string
-          example: sleepy dog discrimination
-        news_outlet:
+        url:
           type: string
-          example: Sleepy Dog News
+        date:
+          type: string
+        nProvider:
+          type: string
         score:
+          type: object
+    NewsOutlet:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        country:
+          type: string
+    OutletStat:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        country:
+          type: string
+        article_count:
+          type: integer
+        avg_score:
           type: number
-          example: 87.67
     LoginDetails:
       type: object
       properties:
         username:
           type: string
-          example: username1
         password:
           type: string
-          example: password1
     LoginResponse:
         type: object
         properties:
             token:
               type: string
-              example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwIn0.f_extJjkAHrF_9G32nR47dxt8gnyuDj4xFgKvQhqPaE
     RegistrationDetails:
         type: object
         properties:
           username:
             type: string
-            example: username1
           password:
             type: string
-            example: password1
     RegistrationResponse:
       type: object
       properties:
         token:
           type: string
-          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwIn0.f_extJjkAHrF_9G32nR47dxt8gnyuDj4xFgKvQhqPaE
   securitySchemes:
     bearerTokenAuthentication:
       type: http

@@ -12,6 +12,15 @@ user_bp = Blueprint('user', __name__, url_prefix='/user')
 
 @user_bp.route('bookmarks', methods=['GET'])
 def get_user_bookmarks():
+    """
+    Retrieves the bookmarked articles for the authenticated user.
+
+    Requires a valid JWT Bearer token in the 'Authorization' header.
+
+    Returns:
+        Response: JSON list of bookmarked articles if successful (200),
+                 otherwise an error message (401).
+    """
     authorisation_header = request.headers.get("Authorization")
     if authorisation_header is None:
         logger.warning("Get bookmarks request missing auth token")
