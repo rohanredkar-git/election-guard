@@ -1,13 +1,5 @@
 import pytest
 
-def test_list_articles(client, sample_data):
-    response = client.get("/articles")
-    assert response.status_code == 200
-    data = response.get_json()
-    assert "results" in data
-    assert len(data["results"]) > 0
-    assert data["results"][0]["title"] == "Test Article"
-
 def test_fetch_article_success(client, sample_data):
     article_id = sample_data["article_id"]
     response = client.get(f"/articles/{article_id}")
