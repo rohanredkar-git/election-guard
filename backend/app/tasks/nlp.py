@@ -1,3 +1,6 @@
+# Core NLP analysis module.
+# Implements the fake-news vulnerability pipeline, including sentiment, 
+# emotion, source attribution, and topic classification analysis.
 import re
 import logging
 import warnings

@@ -8,6 +8,17 @@ logger = logging.getLogger(__name__)
 
 @auth_bp.route('/login', methods=['POST'])
 def login():
+    """
+    Authenticates a user and returns a JWT token.
+
+    Expected JSON body:
+        username (str): The user's username.
+        password (str): The user's password.
+
+    Returns:
+        Response: JSON containing the JWT token if successful (200),
+                 otherwise an error message (400 or 401).
+    """
     data = request.get_json()
     username = data.get('username')
     password = data.get('password')
@@ -23,6 +34,17 @@ def login():
 
 @auth_bp.route('/register', methods=['POST'])
 def register():
+    """
+    Registers a new user and returns a JWT token.
+
+    Expected JSON body:
+        username (str): The desired username.
+        password (str): The desired password.
+
+    Returns:
+        Response: JSON containing the JWT token if successful (200),
+                 otherwise an error message (400).
+    """
     data = request.get_json()
     username = data.get('username')
     password = data.get('password')

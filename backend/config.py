@@ -1,3 +1,8 @@
+"""
+Centralized configuration management for the Flask application.
+Defines the base Config class for production/development and 
+the TestConfig class for unit testing.
+"""
 import os
 
 
@@ -16,3 +21,9 @@ class Config:
         "CELERY_RESULT_BACKEND", "redis://localhost:6379/0"
     )
     JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "my_super_secure_secret_key12345")
+
+
+class TestConfig(Config):
+    TESTING = True
+    SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    SQLALCHEMY_TRACK_MODIFICATIONS = False

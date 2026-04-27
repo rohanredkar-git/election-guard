@@ -8,6 +8,12 @@ outlets_bp = Blueprint("outlets", __name__, url_prefix="/outlets")
 
 @outlets_bp.route("", methods=["GET"])
 def list_outlets():
+    """
+    Retrieves a list of all news outlets.
+
+    Returns:
+        Response: JSON list of outlets with their id, name, and country.
+    """
     outlets = NewsOutlet.query.all()
     return jsonify([
         {"id": o.id, "name": o.name, "country": o.country}
@@ -18,9 +24,13 @@ def list_outlets():
 @outlets_bp.route("/stats", methods=["GET"])
 def outlet_stats():
     """
-    GET /outlets/stats
-    Returns each news outlet with its article count and average bias score,
-    ordered from highest to lowest average score.
+    Retrieves statistical data for each news outlet.
+
+    Calculates the total number of articles and the average bias score
+    per outlet, sorted by the highest average score first.
+
+    Returns:
+        Response: JSON list of outlets with article counts and average scores.
     """
     stmt = (
         select(

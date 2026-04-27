@@ -6,8 +6,7 @@ import { useArticlesContext } from "../context/ArticlesContext";
 import NavBar from "./NavBar";
 import FilterSidebar from "./FilterSidebar";
 import ArticleCard from "./ArticleCard";
-
-const API_BASE = "http://localhost:5000";
+import API_BASE from "../config";
 
 /**
  * DashboardPage is the "home page" when the user is already logged in or registered.
