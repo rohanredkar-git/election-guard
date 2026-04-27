@@ -22,6 +22,8 @@ Navigate to the app. If you are not logged in, you will be redirected to the log
 
 ## 2. Dashboard
 
+<img width="2582" height="1566" alt="image" src="https://github.com/user-attachments/assets/ac20ad85-3bc7-44f8-bfad-9aec37bce28c" />
+
 The dashboard is the main hub for browsing articles.
 
 ### Searching
@@ -69,6 +71,8 @@ Use the **Sort** dropdown (top-right area) to order results:
 
 ## 3. Article Page
 
+<img width="1768" height="1412" alt="image" src="https://github.com/user-attachments/assets/8d6717f6-e5c6-4aef-b4bf-e8d47f3545fe" />
+
 Click any article card on the dashboard to open its detail page.
 
 At the top of the page you will find the article headline, publication date, news provider, and a **bias score badge** (0–100, colour-coded from green to red).
@@ -78,6 +82,8 @@ There are three action buttons beneath the headline:
 ---
 
 ### Show Justification
+
+<img width="1352" height="1452" alt="image" src="https://github.com/user-attachments/assets/3c94c114-4912-46c8-93ca-1888f9d4db87" />
 
 Toggles sentence-level highlighting directly inside the article body.
 
@@ -95,6 +101,8 @@ A colour legend appears below the headline while justification is active. Click 
 ---
 
 ### Show Breakdown
+
+<img width="1360" height="1400" alt="image" src="https://github.com/user-attachments/assets/634f127e-a0d3-4d5a-b00f-c6ae755079e0" />
 
 Replaces the article body with a detailed score breakdown panel.
 
@@ -128,4 +136,14 @@ Opens the **original source URL** in a new browser tab so you can read the artic
 
 ### Bookmarking from the Article Page
 
-The article page also has a **bookmark button**. It behaves identically to the one on the dashboard card — click to save or unsave the article.
+The article page also has a **bookmark button**. It behaves identically to the one on the dashboard card, click to save or unsave the article.
+
+## 4. Saved Articles Page
+
+<img width="1896" height="1076" alt="image" src="https://github.com/user-attachments/assets/c496dbc1-299c-40b8-b904-df9139228e77" />
+
+This displays a list of your bookmarked articles, so that you can easily refer back to. 
+
+On this page you can click on a saved article card which would bring you to the article page. You can also navigate back to your saved articles.
+
+Additionally, you can also unbookmark articles that you are no longer want to have in your saved articles. This change however will not immediately take effect until after you have either navigated away from the page or upon refresh.
