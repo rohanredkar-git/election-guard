@@ -2,6 +2,8 @@
 
 ## 1. Login / Register
 
+<img width="980" height="916" alt="image" src="https://github.com/user-attachments/assets/c631d42d-1887-4364-92d3-7f0622a77fff" />
+
 Navigate to the app. If you are not logged in, you will be redirected to the login page automatically.
 
 **Logging in**
@@ -113,8 +115,6 @@ The panel is divided into five sections:
 4. **Sources** — named entities (people, organisations, places) extracted from the article.
 
 5. **Linguistic Markers** — specific flagged words or phrases, grouped by category.
-
-6. **Detected Signals** — higher-level signals flagged by the AI model (e.g. loaded language, unverified claims).
 
 Click **Hide Breakdown** to return to the article body.
 
