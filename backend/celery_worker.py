@@ -8,5 +8,5 @@ load_dotenv(".env.dev")
 
 from app import create_app
 
-flask_app = create_app()
+flask_app = create_app(skip_db_init=True)
 celery_app = flask_app.extensions["celery"]
