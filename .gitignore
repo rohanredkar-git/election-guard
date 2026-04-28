@@ -34,3 +34,6 @@ celerybeat-schedule.db
 celerybeat-schedule-shm
 celerybeat-schedule-wal
 celerybeat.pid
+
+#root dir
+.env

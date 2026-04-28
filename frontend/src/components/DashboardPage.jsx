@@ -69,7 +69,6 @@ const DashboardPage = () => {
    */
   useEffect(() => {
     const getArticles = async () => {
-      console.log(country)
       const res = await axios.get(`${API_BASE}/search`, {
         params: {
             q: query,

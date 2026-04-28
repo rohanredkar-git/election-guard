@@ -8,7 +8,7 @@ import API_BASE from "../config";
 
 /**
  * SavedPage is where users can access their bookmarked articles, providing easy accessibility
- * to articles of interest. Users have the option to view the articles in more detail by navigating 
+ * to articles of interest. Users have the option to view the articles in more detail by navigating
  * through the ArticleCards. Additionally, they can unbookmark articles that they no longer want and thes
  * changes are reflected on refresh of the page.
  */
@@ -26,7 +26,6 @@ const SavedPage = () => {
         const res = await axios.get(`${API_BASE}/user/bookmarks`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        console.log(res.data);
         setArticles(res.data);
       } catch (err) {
         if (err.response?.status === 401) {
