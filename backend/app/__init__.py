@@ -17,7 +17,7 @@ from sqlalchemy_utils import create_database, database_exists
 from flask_cors import CORS
 from flask_migrate import Migrate
 
-def create_app(config_class=Config):
+def create_app(config_class=Config, skip_db_init=False):
     app = Flask(__name__)
     CORS(app)
     app.config.from_object(config_class)
@@ -31,7 +31,7 @@ def create_app(config_class=Config):
     app.register_blueprint(user_bp)
     make_celery(app)
     # create all tables on db if they don't exist
-    if not app.config.get("TESTING"):
+    if not skip_db_init and not app.config.get("TESTING"):
         with app.app_context():
             uri = app.config["SQLALCHEMY_DATABASE_URI"]
             engine = create_engine(uri)
