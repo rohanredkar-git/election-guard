@@ -76,7 +76,6 @@ backend/
 ├── search_routes.py       # GET /search
 ├── outlet_routes.py       # GET /outlets, GET /outlets/stats
 ├── user_routes.py         # GET /user/bookmarks
-├── filter_routes.py       # GET /filter/countries, /filter/providers
 ├── celery_worker.py       # Celery entry point
 ├── config.py              # Environment variable loading
 └── run.py                 # Flask entry point
@@ -85,6 +84,7 @@ backend/
 ## Architecture
 
 **Request flow:**
+
 1. Frontend calls REST API routes
 2. Routes query PostgreSQL via SQLAlchemy
 3. Celery Beat triggers `ingest_data` on a schedule (default: hourly)
@@ -92,6 +92,7 @@ backend/
 5. NLP task processes each article — runs sentiment analysis, topic classification, entity recognition, and emotion detection — then computes a bias score
 
 **NLP models used:**
+
 - XLM-RoBERTa — multilingual sentiment analysis
 - DeBERTa — zero-shot topic classification
 - RoBERTa GoEmotions — emotion detection

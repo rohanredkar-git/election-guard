@@ -12,13 +12,10 @@
 ### 1. Configure environment variables
 
 **Top-level `.env`** (next to `docker-compose.deploy.yml`) — controls the database:
+Use the provided .env file in the root directory to fill in values.
 
-```env
-DB_USER=your_db_username
-DB_PASSWORD=your_db_password
-DB_NAME=articlesdb
-DB_PORT=5432
-REACT_APP_API_URL=http://your-server-address:5000
+```bash
+cp .env.example .env
 ```
 
 **`backend/.env`** — controls the application. Copy the example and fill in your values:
@@ -29,13 +26,13 @@ cp backend/.env.example backend/.env
 
 Then edit `backend/.env`:
 
-| Variable | Description |
-|---|---|
-| `FIRECRAWL_API_KEY` | API key for Firecrawl (article ingestion) |
-| `GNEWS_API_KEY` | API key for GNews (article ingestion) |
-| `JWT_SECRET_KEY` | Secret key for authentication — use a long random string |
+| Variable                  | Description                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| `FIRECRAWL_API_KEY`       | API key for [Firecrawl](https://docs.firecrawl.dev/introduction) (article ingestion) |
+| `GNEWS_API_KEY`           | API key for [Gnews](https://docs.gnews.io/) (article ingestion)                      |
+| `JWT_SECRET_KEY`          | Secret key for authentication — use a long random string                             |
 | `INGEST_SCHEDULE_SECONDS` | How often to fetch new articles in seconds (default: 3600, minimum recommended: 600) |
-| `TARGET_NUM_ARTICLES` | Number of articles to fetch per run (default: 10, maximum recommended: 25) |
+| `TARGET_NUM_ARTICLES`     | Number of articles to fetch per run (default: 10, maximum recommended: 25)           |
 
 ### 2. Start the application
 
@@ -55,11 +52,11 @@ All services should show a status of `running`.
 
 ### Services
 
-| Service | URL | Description |
-|---|---|---|
-| Frontend | http://localhost:3000 | Main web application |
-| Backend API | http://localhost:5000 | REST API |
-| Flower | http://localhost:5555 | Background task monitor |
+| Service     | URL                   | Description             |
+| ----------- | --------------------- | ----------------------- |
+| Frontend    | http://localhost:3000 | Main web application    |
+| Backend API | http://localhost:5000 | REST API                |
+| Flower      | http://localhost:5555 | Background task monitor |
 
 ### Stopping the application
 
